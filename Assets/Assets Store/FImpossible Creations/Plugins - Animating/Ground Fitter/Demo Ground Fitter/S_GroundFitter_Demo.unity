@@ -119,6 +119,11 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
+--- !u!1 &81433434 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 1274626770220100, guid: 5623a9df1a7285442b1e46fcea64896a, type: 3}
+  m_PrefabInstance: {fileID: 230519277}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &230519277
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -325,11 +330,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 4062362801443296, guid: 5623a9df1a7285442b1e46fcea64896a, type: 3}
       propertyPath: m_LocalPosition.x
-      value: -0.5073242
+      value: -6
       objectReference: {fileID: 0}
     - target: {fileID: 4062362801443296, guid: 5623a9df1a7285442b1e46fcea64896a, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0.76
+      value: 2.04
       objectReference: {fileID: 0}
     - target: {fileID: 4062362801443296, guid: 5623a9df1a7285442b1e46fcea64896a, type: 3}
       propertyPath: m_LocalPosition.z
@@ -391,9 +396,25 @@ PrefabInstance:
       propertyPath: m_Constraints
       value: 112
       objectReference: {fileID: 0}
+    - target: {fileID: 54241685291778440, guid: 5623a9df1a7285442b1e46fcea64896a, type: 3}
+      propertyPath: m_Interpolate
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 54241685291778440, guid: 5623a9df1a7285442b1e46fcea64896a, type: 3}
+      propertyPath: m_IsKinematic
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 54241685291778440, guid: 5623a9df1a7285442b1e46fcea64896a, type: 3}
+      propertyPath: m_CollisionDetection
+      value: 3
+      objectReference: {fileID: 0}
+    - target: {fileID: 114211482480282436, guid: 5623a9df1a7285442b1e46fcea64896a, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 114558906637352146, guid: 5623a9df1a7285442b1e46fcea64896a, type: 3}
       propertyPath: ZoneCast
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 114558906637352146, guid: 5623a9df1a7285442b1e46fcea64896a, type: 3}
       propertyPath: drawDebug
@@ -404,41 +425,72 @@ PrefabInstance:
       value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 114558906637352146, guid: 5623a9df1a7285442b1e46fcea64896a, type: 3}
+      propertyPath: GlueToGround
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 114558906637352146, guid: 5623a9df1a7285442b1e46fcea64896a, type: 3}
       propertyPath: ZoneCastBias
-      value: 1.5
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 114558906637352146, guid: 5623a9df1a7285442b1e46fcea64896a, type: 3}
       propertyPath: RelativeLookUp
       value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 114558906637352146, guid: 5623a9df1a7285442b1e46fcea64896a, type: 3}
+      propertyPath: parentTransform
+      value: 
+      objectReference: {fileID: 1132203022}
+    - target: {fileID: 114558906637352146, guid: 5623a9df1a7285442b1e46fcea64896a, type: 3}
+      propertyPath: LookAheadRaycast
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 114558906637352146, guid: 5623a9df1a7285442b1e46fcea64896a, type: 3}
       propertyPath: RaycastCheckRange
-      value: 1
+      value: 5
       objectReference: {fileID: 0}
     - target: {fileID: 114558906637352146, guid: 5623a9df1a7285442b1e46fcea64896a, type: 3}
       propertyPath: ZoneCastPrecision
-      value: 0.17
+      value: 0.25
+      objectReference: {fileID: 0}
+    - target: {fileID: 114558906637352146, guid: 5623a9df1a7285442b1e46fcea64896a, type: 3}
+      propertyPath: RelativeLookUpBias
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 114558906637352146, guid: 5623a9df1a7285442b1e46fcea64896a, type: 3}
       propertyPath: ZoneCastDimensions.x
-      value: 0.15
+      value: 0.3
       objectReference: {fileID: 0}
     - target: {fileID: 114558906637352146, guid: 5623a9df1a7285442b1e46fcea64896a, type: 3}
       propertyPath: ZoneCastDimensions.y
-      value: 0.2
+      value: 0.5
       objectReference: {fileID: 0}
     - target: {fileID: 114558906637352146, guid: 5623a9df1a7285442b1e46fcea64896a, type: 3}
       propertyPath: GroundLayerMask.m_Bits
       value: 1
       objectReference: {fileID: 0}
+    - target: {fileID: 114558906637352146, guid: 5623a9df1a7285442b1e46fcea64896a, type: 3}
+      propertyPath: m_EditorClassIdentifier
+      value: Assembly-CSharp::FIMSpace.GroundFitter.FGroundFitter
+      objectReference: {fileID: 0}
+    - target: {fileID: 114582296060458566, guid: 5623a9df1a7285442b1e46fcea64896a, type: 3}
+      propertyPath: JumpPower
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 114582296060458566, guid: 5623a9df1a7285442b1e46fcea64896a, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 114582296060458566, guid: 5623a9df1a7285442b1e46fcea64896a, type: 3}
       propertyPath: RotateBackInAir
-      value: 0.6
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 1274626770220100, guid: 5623a9df1a7285442b1e46fcea64896a, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1132203029}
   m_SourcePrefab: {fileID: 100100000, guid: 5623a9df1a7285442b1e46fcea64896a, type: 3}
 --- !u!1 &238137388
 GameObject:
@@ -682,7 +734,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 1767674546}
+  - {fileID: 1762650304}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -781,147 +833,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!21 &542151466
-Material:
-  serializedVersion: 8
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_Name: Lit
-  m_Shader: {fileID: 4800000, guid: 933532a4fcc9baf4fa0491de14d08ed7, type: 3}
-  m_Parent: {fileID: 0}
-  m_ModifiedSerializedProperties: 0
-  m_ValidKeywords: []
-  m_InvalidKeywords: []
-  m_LightmapFlags: 4
-  m_EnableInstancingVariants: 0
-  m_DoubleSidedGI: 0
-  m_CustomRenderQueue: 2000
-  stringTagMap:
-    RenderType: Opaque
-  disabledShaderPasses:
-  - MOTIONVECTORS
-  m_LockedProperties: 
-  m_SavedProperties:
-    serializedVersion: 3
-    m_TexEnvs:
-    - _BaseMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _BumpMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _ClearCoatMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _Cube:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _DetailAlbedoMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _DetailMask:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _DetailNormalMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _EmissionMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _MainTex:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 13.546401}
-        m_Offset: {x: 0, y: 0}
-    - _MetallicGlossMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _MetallicSpecGlossMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _OcclusionMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _ParallaxMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _SpecGlossMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - unity_Lightmaps:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - unity_LightmapsInd:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - unity_ShadowMasks:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    m_Ints: []
-    m_Floats:
-    - _AddPrecomputedVelocity: 0
-    - _AlphaClip: 0
-    - _AlphaToMask: 0
-    - _Blend: 0
-    - _BlendModePreserveSpecular: 1
-    - _BumpScale: 1
-    - _ClearCoat: 0
-    - _ClearCoatMask: 0
-    - _ClearCoatSmoothness: 0
-    - _Cull: 2
-    - _Cutoff: 0.5
-    - _DetailAlbedoMapScale: 1
-    - _DetailNormalMapScale: 1
-    - _DstBlend: 0
-    - _DstBlendAlpha: 0
-    - _EnvironmentReflections: 1
-    - _GlossMapScale: 1
-    - _Glossiness: 0.5
-    - _GlossinessSource: 0
-    - _GlossyReflections: 1
-    - _Metallic: 0
-    - _Mode: 0
-    - _OcclusionStrength: 1
-    - _Parallax: 0.02
-    - _QueueOffset: 0
-    - _ReceiveShadows: 1
-    - _ReflectionSource: 0
-    - _Shininess: 1
-    - _Smoothness: 0.5
-    - _SmoothnessTextureChannel: 0
-    - _SpecSource: 0
-    - _SpecularHighlights: 1
-    - _SrcBlend: 1
-    - _SrcBlendAlpha: 1
-    - _Surface: 0
-    - _UVSec: 0
-    - _WorkflowMode: 1
-    - _XRMotionVectorsPass: 1
-    - _ZWrite: 1
-    m_Colors:
-    - _BaseColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
-    - _Color: {r: 0.5, g: 0.5, b: 0.5, a: 1}
-    - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
-    - _SpecColor: {r: 1, g: 1, b: 1, a: 1}
-  m_BuildTextureStacks: []
-  m_AllowLocking: 1
 --- !u!1 &545686456
 GameObject:
   m_ObjectHideFlags: 0
@@ -1177,7 +1088,7 @@ Transform:
   m_Children: []
   m_Father: {fileID: 380903245}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!21 &797121118
+--- !u!21 &789227717
 Material:
   serializedVersion: 8
   m_ObjectHideFlags: 0
@@ -1499,11 +1410,193 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 920814482}
   m_CullTransparentMesh: 0
+--- !u!21 &1088653974
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Lit
+  m_Shader: {fileID: 4800000, guid: 933532a4fcc9baf4fa0491de14d08ed7, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: 2000
+  stringTagMap:
+    RenderType: Opaque
+  disabledShaderPasses:
+  - MOTIONVECTORS
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _BaseMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _BumpMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _ClearCoatMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Cube:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _DetailAlbedoMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _DetailMask:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _DetailNormalMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _EmissionMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MainTex:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 8.4999, y: 13.546401}
+        m_Offset: {x: 0, y: 0}
+    - _MetallicGlossMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MetallicSpecGlossMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _OcclusionMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _ParallaxMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _SpecGlossMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - unity_Lightmaps:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - unity_LightmapsInd:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - unity_ShadowMasks:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _AddPrecomputedVelocity: 0
+    - _AlphaClip: 0
+    - _AlphaToMask: 0
+    - _Blend: 0
+    - _BlendModePreserveSpecular: 1
+    - _BumpScale: 1
+    - _ClearCoat: 0
+    - _ClearCoatMask: 0
+    - _ClearCoatSmoothness: 0
+    - _Cull: 2
+    - _Cutoff: 0.5
+    - _DetailAlbedoMapScale: 1
+    - _DetailNormalMapScale: 1
+    - _DstBlend: 0
+    - _DstBlendAlpha: 0
+    - _EnvironmentReflections: 1
+    - _GlossMapScale: 1
+    - _Glossiness: 0.5
+    - _GlossinessSource: 0
+    - _GlossyReflections: 1
+    - _Metallic: 0
+    - _Mode: 0
+    - _OcclusionStrength: 1
+    - _Parallax: 0.02
+    - _QueueOffset: 0
+    - _ReceiveShadows: 1
+    - _ReflectionSource: 0
+    - _Shininess: 1
+    - _Smoothness: 0.5
+    - _SmoothnessTextureChannel: 0
+    - _SpecSource: 0
+    - _SpecularHighlights: 1
+    - _SrcBlend: 1
+    - _SrcBlendAlpha: 1
+    - _Surface: 0
+    - _UVSec: 0
+    - _WorkflowMode: 1
+    - _XRMotionVectorsPass: 1
+    - _ZWrite: 1
+    m_Colors:
+    - _BaseColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
+    - _Color: {r: 0.5, g: 0.5, b: 0.5, a: 1}
+    - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
+    - _SpecColor: {r: 1, g: 1, b: 1, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1
 --- !u!4 &1132203022 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 4062362801443296, guid: 5623a9df1a7285442b1e46fcea64896a, type: 3}
   m_PrefabInstance: {fileID: 230519277}
   m_PrefabAsset: {fileID: 0}
+--- !u!95 &1132203028 stripped
+Animator:
+  m_CorrespondingSourceObject: {fileID: 95777419917761794, guid: 5623a9df1a7285442b1e46fcea64896a, type: 3}
+  m_PrefabInstance: {fileID: 230519277}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &1132203029
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 81433434}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9ef4fdead4722234aa78cb244b104c02, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::LizardController
+  moveSpeed: 5
+  sprintSpeed: 8.5
+  enableSprint: 1
+  accelerationSpeed: 10
+  decelerationSpeed: 10
+  turnSpeed: 160
+  animator: {fileID: 1132203028}
+  transitionDuration: 0.2
+  scaleAnimationSpeed: 1
+  walkableLayers:
+    serializedVersion: 2
+    m_Bits: 53
+  rayOriginLift: 0.15
+  raySpreadDistance: 0.35
+  downRayLength: 1.5
+  surfaceOffset: 0.18
+  antennaLength: 0.85
+  antennaLift: 0.12
+  antennaBlend: 0.65
+  wrapRayForwardOffset: 0.4
+  wrapRayLength: 2.2
+  normalSlerpSpeed: 12
+  positionLerpSpeed: 20
+  drawGizmos: 1
 --- !u!1 &1151411679
 GameObject:
   m_ObjectHideFlags: 0
@@ -1564,7 +1657,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 797121118}
+  - {fileID: 789227717}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -1939,7 +2032,7 @@ MonoBehaviour:
   m_ShadowLayerMask: 1
   m_RenderingLayers: 1
   m_ShadowRenderingLayers: 1
---- !u!21 &1767674546
+--- !u!21 &1762650304
 Material:
   serializedVersion: 8
   m_ObjectHideFlags: 0
@@ -2423,7 +2516,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 542151466}
+  - {fileID: 1088653974}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -2465,7 +2558,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 2.38363, y: 5.96, z: -5.773}
-  m_LocalScale: {x: 1, y: 25.46763, z: 13.546401}
+  m_LocalScale: {x: 8.4999, y: 25.46763, z: 13.546401}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
