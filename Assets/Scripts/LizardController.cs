@@ -2,57 +2,79 @@ using UnityEngine;
 using FIMSpace.GroundFitter;
 
 /// <summary>
-/// Kinematic Rigidbody surface-crawling controller for a lizard character.
-/// Uses multi-point raycasting, forward antenna ray, and outer-corner wrapping
-/// to smoothly traverse walls, ceilings, and 90/270-degree corners.
-/// 
-/// Features:
-/// - Directional / Camera-Relative steering (pressing S smoothly turns 180° and crawls forward).
-/// - Smooth angular interpolation (Mathf.LerpAngle) so steering feels natural, not jerky or too fast.
-/// - Full Animator integration (Idle / Walk / Run crossfade and dynamic speed scaling).
-/// - Kinematic physics with Rigidbody.MovePosition and MoveRotation.
+/// Procedural Kinematic Controller for a surface-crawling lizard.
+/// Replaces artificial magnetic plane-snapping with physical Front-to-Rear contact differential:
+/// - Front and Rear leg contact probes determine the natural procedural pitch of the spine.
+/// - Movement translates directly along the surface contour (spine direction).
+/// - A soft suspension spring maintains surface height without snapping or teleporting.
+/// - Handles 90° inner walls and 270° outer cube ledges smoothly.
 /// </summary>
 [RequireComponent(typeof(FGroundFitter))]
 [RequireComponent(typeof(Rigidbody))]
 public class LizardController : MonoBehaviour
 {
     // ─────────────────────────────────────────────
-    //  Movement
+    //  Movement & Locomotion
     // ─────────────────────────────────────────────
-    [Header("Movement")]
-    [Tooltip("Base forward crawl speed.")]
-    public float moveSpeed = 5f;
+    [Header("Locomotion")]
+    [Tooltip("Base crawl speed.")]
+    public float moveSpeed = 4.5f;
 
-    [Tooltip("Movement speed when holding the sprint key.")]
-    public float sprintSpeed = 8.5f;
+    [Tooltip("Sprint crawl speed (holding Left Shift).")]
+    public float sprintSpeed = 8.0f;
 
-    [Tooltip("Enable sprinting with Left Shift.")]
+    [Tooltip("Enable sprinting.")]
     public bool enableSprint = true;
 
-    [Tooltip("Acceleration rate when starting to move.")]
+    [Tooltip("Acceleration rate.")]
     public float accelerationSpeed = 8f;
 
-    [Tooltip("Deceleration rate when stopping.")]
+    [Tooltip("Deceleration rate.")]
     public float decelerationSpeed = 10f;
 
     // ─────────────────────────────────────────────
-    //  Steering & Rotation Smoothness
+    //  Procedural Steering
     // ─────────────────────────────────────────────
-    [Header("Steering & Smoothness")]
-    [Tooltip("Smooth rotation speed when steering to face movement direction (higher = snappier, lower = smoother).")]
-    public float rotateToTargetSpeed = 7f;
+    [Header("Steering")]
+    [Tooltip("Smooth steering rate (higher = snappier, lower = smoother).")]
+    public float steeringSpeed = 6.0f;
 
     [Tooltip("Steer relative to Camera view (Standard 3rd-person) or local heading.")]
-    public bool useCameraRelativeRotation = true;
+    public bool useCameraRelative = true;
 
     [Tooltip("Optional Camera transform (auto-detected if null).")]
     public Transform cameraTransform;
 
     // ─────────────────────────────────────────────
+    //  Procedural Spine & Contact Probes
+    // ─────────────────────────────────────────────
+    [Header("Procedural Spine Probes")]
+    [Tooltip("Layers the lizard treats as walkable surfaces.")]
+    public LayerMask walkableLayers = ~0;
+
+    [Tooltip("Distance from center to front/rear probes along local spine.")]
+    public float probeSpacing = 0.35f;
+
+    [Tooltip("Height above pivot where rays originate.")]
+    public float rayLift = 0.2f;
+
+    [Tooltip("Downward probe search distance.")]
+    public float probeLength = 1.2f;
+
+    [Tooltip("Desired body hover height above the surface.")]
+    public float surfaceOffset = 0.18f;
+
+    [Tooltip("Suspension spring strength holding body at target height (lower = softer, higher = firmer).")]
+    public float suspensionSpeed = 12f;
+
+    [Tooltip("Smoothing speed for rotational alignment.")]
+    public float rotationSmoothing = 10f;
+
+    // ─────────────────────────────────────────────
     //  Animation
     // ─────────────────────────────────────────────
     [Header("Animation")]
-    [Tooltip("Reference to the Animator component (auto-detected if left empty).")]
+    [Tooltip("Reference to Animator (auto-detected if null).")]
     public Animator animator;
 
     [Tooltip("Duration for animation crossfade transitions.")]
@@ -62,75 +84,23 @@ public class LizardController : MonoBehaviour
     public bool scaleAnimationSpeed = true;
 
     // ─────────────────────────────────────────────
-    //  Multi-Raycast Surface Detection (3-point)
-    // ─────────────────────────────────────────────
-    [Header("3-Point Surface Raycasts")]
-    [Tooltip("Layers the lizard treats as walkable surfaces.")]
-    public LayerMask walkableLayers = ~0;
-
-    [Tooltip("Height above the character's pivot from which downward rays originate.")]
-    public float rayOriginLift = 0.15f;
-
-    [Tooltip("How far the front/back rays are offset along local forward from center.")]
-    public float raySpreadDistance = 0.35f;
-
-    [Tooltip("Maximum downward ray length for surface detection.")]
-    public float downRayLength = 1.5f;
-
-    [Tooltip("Desired hover distance above the detected surface.")]
-    public float surfaceOffset = 0.18f;
-
-    // ─────────────────────────────────────────────
-    //  Forward Antenna Ray (Wall Detection)
-    // ─────────────────────────────────────────────
-    [Header("Forward Antenna Ray")]
-    [Tooltip("How far forward to probe for upcoming walls.")]
-    public float antennaLength = 0.85f;
-
-    [Tooltip("Vertical lift of the antenna ray origin above pivot.")]
-    public float antennaLift = 0.12f;
-
-    [Tooltip("When the antenna detects a wall, how much its normal contributes to the target (0-1).")]
-    [Range(0f, 1f)]
-    public float antennaBlend = 0.65f;
-
-    // ─────────────────────────────────────────────
-    //  Outer-Corner Wrap Ray
-    // ─────────────────────────────────────────────
-    [Header("Outer Corner Wrap Ray")]
-    [Tooltip("How far ahead the wrap ray origin is placed along local forward.")]
-    public float wrapRayForwardOffset = 0.4f;
-
-    [Tooltip("Length of the diagonal wrap ray that catches side faces over ledges.")]
-    public float wrapRayLength = 2.2f;
-
-    // ─────────────────────────────────────────────
-    //  Smooth Interpolation
-    // ─────────────────────────────────────────────
-    [Header("Interpolation Speeds")]
-    [Tooltip("Slerp speed for aligning to a new surface normal.")]
-    public float normalSlerpSpeed = 12f;
-
-    [Tooltip("Lerp speed for snapping position to the surface.")]
-    public float positionLerpSpeed = 20f;
-
-    // ─────────────────────────────────────────────
     //  Debug
     // ─────────────────────────────────────────────
     [Header("Debug")]
-    [Tooltip("Draw raycast gizmos in the Scene view when selected.")]
+    [Tooltip("Show contact probes and spine vector in Scene view.")]
     public bool drawGizmos = true;
 
     // ─────────────────────────────────────────────
-    //  Private State
+    //  Private Runtime State
     // ─────────────────────────────────────────────
     private FGroundFitter groundFitter;
     private Rigidbody rb;
-    private Vector3 currentNormal = Vector3.up;
-    private Vector3 targetPosition;
-    private Quaternion targetRotation;
 
+    private Vector3 currentUp = Vector3.up;
+    private Vector3 currentForward = Vector3.forward;
     private float currentSpeed = 0f;
+    private float currentYaw = 0f;
+
     private string currentAnimation = "";
     private bool hasAnimSpeedParam = false;
     private int animSpeedHash;
@@ -138,6 +108,10 @@ public class LizardController : MonoBehaviour
     private Vector2 inputVector = Vector2.zero;
     private bool isMoving = false;
     private bool isSprinting = false;
+
+    // Debug cache
+    private Vector3 dbgFrontPoint, dbgBackPoint, dbgCenterPoint;
+    private Vector3 dbgSpineVector;
 
     // ═══════════════════════════════════════════════
     //  Initialization
@@ -153,7 +127,6 @@ public class LizardController : MonoBehaviour
             cameraTransform = Camera.main.transform;
         }
 
-        // Auto-detect Animator if not assigned
         if (animator == null)
         {
             animator = GetComponentInChildren<Animator>();
@@ -163,11 +136,9 @@ public class LizardController : MonoBehaviour
         {
             animator.applyRootMotion = false;
             animSpeedHash = Animator.StringToHash("AnimationSpeed");
-
-            // Check if AnimatorController contains "AnimationSpeed" float parameter
-            foreach (var param in animator.parameters)
+            foreach (var p in animator.parameters)
             {
-                if (param.nameHash == animSpeedHash && param.type == AnimatorControllerParameterType.Float)
+                if (p.nameHash == animSpeedHash && p.type == AnimatorControllerParameterType.Float)
                 {
                     hasAnimSpeedParam = true;
                     break;
@@ -181,24 +152,17 @@ public class LizardController : MonoBehaviour
         rb.interpolation = RigidbodyInterpolation.Interpolate;
         rb.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
 
-        currentNormal = transform.up;
-        targetPosition = rb.position;
-        targetRotation = rb.rotation;
+        currentUp = transform.up;
+        currentForward = transform.forward;
+        currentYaw = transform.eulerAngles.y;
 
         if (groundFitter != null)
         {
-            // Initialize UpAxisRotation to current Y rotation
-            groundFitter.UpAxisRotation = transform.eulerAngles.y;
-
-            // Disable FGroundFitter's own Transform.rotation override loop so Rigidbody.MoveRotation has exclusive authority
-            groundFitter.enabled = false;
-        }
-        else
-        {
-            Debug.LogError("[LizardController] Missing FGroundFitter component!", this);
+            groundFitter.UpAxisRotation = currentYaw;
+            groundFitter.enabled = false; // Kinematic controller handles orientation
         }
 
-        // Disable legacy movement/input scripts if still present
+        // Disable legacy movement/input components if present
         var legacyMove = GetComponent<FGroundFitter_Movement>();
         if (legacyMove != null) legacyMove.enabled = false;
         var legacyInput = GetComponent<FGroundFitter_Input>();
@@ -211,42 +175,39 @@ public class LizardController : MonoBehaviour
 
     void Update()
     {
-        // Read raw directional input
         float h = Input.GetAxis("Horizontal");
         float v = Input.GetAxis("Vertical");
         inputVector = new Vector2(h, v);
         isMoving = inputVector.sqrMagnitude > 0.01f;
         isSprinting = enableSprint && Input.GetKey(KeyCode.LeftShift);
 
-        HandleSmoothSteering();
-        HandleAnimationLogic();
+        HandleSteeringInput();
+        HandleAnimation();
     }
 
-    /// <summary>
-    /// Smoothly rotates the character to face the direction of input.
-    /// Pressing S turns 180° smoothly; A and D steer smoothly in arcs.
-    /// </summary>
-    private void HandleSmoothSteering()
+    private void HandleSteeringInput()
     {
-        if (!isMoving || groundFitter == null) return;
+        if (!isMoving) return;
 
         // Calculate input angle (0 = Forward, 90 = Right, 180 = Backward, -90 = Left)
         float inputAngle = Mathf.Atan2(inputVector.x, inputVector.y) * Mathf.Rad2Deg;
 
-        // Reference heading (from camera or character)
-        float referenceYaw = 0f;
-        if (useCameraRelativeRotation && cameraTransform != null)
+        float refYaw = 0f;
+        if (useCameraRelative && cameraTransform != null)
         {
-            referenceYaw = cameraTransform.eulerAngles.y;
+            refYaw = cameraTransform.eulerAngles.y;
         }
 
-        float targetYaw = referenceYaw + inputAngle;
+        float targetYaw = refYaw + inputAngle;
+        currentYaw = Mathf.LerpAngle(currentYaw, targetYaw, Time.deltaTime * steeringSpeed);
 
-        // Smoothly interpolate towards the target yaw using Mathf.LerpAngle for organic steering
-        groundFitter.UpAxisRotation = Mathf.LerpAngle(groundFitter.UpAxisRotation, targetYaw, Time.deltaTime * rotateToTargetSpeed);
+        if (groundFitter != null)
+        {
+            groundFitter.UpAxisRotation = currentYaw;
+        }
     }
 
-    private void HandleAnimationLogic()
+    private void HandleAnimation()
     {
         float targetSpeed = 0f;
         if (isMoving)
@@ -260,7 +221,7 @@ public class LizardController : MonoBehaviour
             if (currentSpeed < 0.01f) currentSpeed = 0f;
         }
 
-        // 1. Crossfade animation state (Idle / Walk / Run)
+        // Crossfade state
         if (currentSpeed > 0.15f)
         {
             if (isSprinting && currentSpeed > moveSpeed + 0.2f)
@@ -277,7 +238,7 @@ public class LizardController : MonoBehaviour
             CrossFadeAnimation("Idle");
         }
 
-        // 2. Drive AnimationSpeed float parameter on Animator
+        // Drive AnimationSpeed float parameter
         if (hasAnimSpeedParam && animator != null)
         {
             float targetAnimSpeed = 0f;
@@ -296,7 +257,6 @@ public class LizardController : MonoBehaviour
         if (animator == null) return;
         if (currentAnimation == targetState) return;
 
-        // Fallback to "Walk" if "Run" doesn't exist in Animator
         if (targetState == "Run" && !animator.HasState(0, Animator.StringToHash("Run")))
         {
             targetState = "Walk";
@@ -311,140 +271,152 @@ public class LizardController : MonoBehaviour
     }
 
     // ═══════════════════════════════════════════════
-    //  Physics (FixedUpdate) — Move via Rigidbody
+    //  Physics & Procedural Spine Fitting (FixedUpdate)
     // ═══════════════════════════════════════════════
 
     void FixedUpdate()
     {
         float dt = Time.fixedDeltaTime;
 
-        // 1. Detect surface with multi-ray + antenna + wrap
-        SurfaceResult surface = DetectSurface(isMoving ? 1f : 0f);
+        // 1. Probe surface under Front, Center, and Back of the lizard
+        ProbeResult front = ProbeSurface(rb.position + transform.forward * probeSpacing, transform.forward, true);
+        ProbeResult back  = ProbeSurface(rb.position - transform.forward * probeSpacing, -transform.forward, false);
+        ProbeResult center = ProbeCenter(rb.position);
 
-        // 2. Smoothly blend toward detected normal
-        if (surface.found)
-        {
-            currentNormal = Vector3.Slerp(currentNormal, surface.normal, dt * normalSlerpSpeed);
-            targetPosition = Vector3.Lerp(rb.position, surface.point + currentNormal * surfaceOffset, dt * positionLerpSpeed);
-        }
+        dbgFrontPoint = front.point;
+        dbgBackPoint = back.point;
+        dbgCenterPoint = center.point;
 
-        // 3. Move forward in the direction the lizard is facing
+        // 2. Compute Procedural Spine Direction (Front -> Back differential)
+        Vector3 spineVector = (front.point - back.point).normalized;
+        if (spineVector.sqrMagnitude < 0.001f) spineVector = transform.forward;
+        dbgSpineVector = spineVector;
+
+        // Average surface normal from all active contacts
+        Vector3 avgNormal = (front.normal + back.normal + center.normal).normalized;
+        if (avgNormal.sqrMagnitude < 0.001f) avgNormal = currentUp;
+
+        // Smooth surface normal
+        currentUp = Vector3.Slerp(currentUp, avgNormal, dt * rotationSmoothing);
+
+        // 3. Build Organic Procedural Rotation
+        // Heading is steered by currentYaw projected onto the local surface
+        Quaternion yawRot = Quaternion.AngleAxis(currentYaw, Vector3.up);
+        Vector3 desiredHeading = yawRot * Vector3.forward;
+        Vector3 surfaceHeading = Vector3.ProjectOnPlane(desiredHeading, currentUp).normalized;
+
+        // Blend surface heading with the front-to-back spine pitch
+        Vector3 finalForward = Vector3.Slerp(surfaceHeading, spineVector, 0.65f).normalized;
+        Vector3 right = Vector3.Cross(currentUp, finalForward).normalized;
+        Vector3 orthoUp = Vector3.Cross(finalForward, right).normalized;
+
+        Quaternion targetRot = Quaternion.LookRotation(finalForward, orthoUp);
+        Quaternion smoothedRot = Quaternion.Slerp(rb.rotation, targetRot, dt * rotationSmoothing);
+
+        // 4. Move along the procedural spine contour (No hard teleporting)
+        Vector3 moveStep = Vector3.zero;
         if (currentSpeed > 0.01f)
         {
-            // Project forward direction onto the surface plane so movement hugs the wall
-            Vector3 surfaceForward = Vector3.ProjectOnPlane(transform.forward, currentNormal).normalized;
-            Vector3 moveStep = surfaceForward * (currentSpeed * dt);
+            Vector3 crawlDir = finalForward;
 
-            // Collision gate: only move if no solid obstacle directly ahead
-            Vector3 probeOrigin = rb.position + currentNormal * rayOriginLift;
-            if (!Physics.Raycast(probeOrigin, surfaceForward, antennaLength * 0.4f, walkableLayers, QueryTriggerInteraction.Ignore))
+            // Obstacle check directly in front of head
+            Vector3 headOrigin = rb.position + currentUp * (surfaceOffset * 0.5f);
+            if (!Physics.Raycast(headOrigin, crawlDir, probeSpacing * 0.8f, walkableLayers, QueryTriggerInteraction.Ignore))
             {
-                targetPosition += moveStep;
+                moveStep = crawlDir * (currentSpeed * dt);
             }
         }
 
-        // 4. Build target rotation: align UP to surface normal, rotate Y to UpAxisRotation
-        Quaternion normalAlignment = Quaternion.FromToRotation(Vector3.up, currentNormal);
-        Quaternion yawRotation = Quaternion.AngleAxis(groundFitter.UpAxisRotation, Vector3.up);
-        Quaternion desiredRotation = normalAlignment * yawRotation;
-        targetRotation = Quaternion.Slerp(rb.rotation, desiredRotation, dt * normalSlerpSpeed);
+        // 5. Soft Suspension Height Spring (Gently holds body above ground)
+        Vector3 currentPos = rb.position + moveStep;
+        Vector3 contactCenter = center.found ? center.point : ((front.point + back.point) * 0.5f);
+        
+        // Measure height error along surface normal
+        float currentHeight = Vector3.Dot(currentPos - contactCenter, currentUp);
+        float heightError = surfaceOffset - currentHeight;
+        
+        // Apply smooth spring correction
+        Vector3 suspensionCorrection = currentUp * Mathf.Clamp(heightError * suspensionSpeed * dt, -0.1f, 0.1f);
+        Vector3 finalPosition = currentPos + suspensionCorrection;
 
-        // 5. Apply via Rigidbody (physics-safe, no clipping)
-        rb.MovePosition(targetPosition);
-        rb.MoveRotation(targetRotation);
+        // 6. Apply Kinematic Physics Updates
+        rb.MovePosition(finalPosition);
+        rb.MoveRotation(smoothedRot);
     }
 
     // ═══════════════════════════════════════════════
-    //  Multi-Raycast Surface Detection
+    //  Surface Probing Logic (Inner walls & Outer ledges)
     // ═══════════════════════════════════════════════
 
-    private struct SurfaceResult
+    private struct ProbeResult
     {
         public bool found;
-        public Vector3 normal;
         public Vector3 point;
+        public Vector3 normal;
     }
 
     /// <summary>
-    /// Detects the surface beneath the character using a 3-point raycast system,
-    /// a forward antenna ray for upcoming walls, and a wrap ray for outer corners.
-    /// Returns the averaged/blended surface normal and closest contact point.
+    /// Probes surface beneath a specific body point (Front or Back).
+    /// If ground drops away (outer corner) or wall rises (inner corner), adapts naturally.
     /// </summary>
-    private SurfaceResult DetectSurface(float moveIntent)
+    private ProbeResult ProbeSurface(Vector3 originPos, Vector3 probeDir, bool isFront)
     {
-        SurfaceResult result = new SurfaceResult { found = false, normal = currentNormal, point = rb.position };
+        ProbeResult result;
+        Vector3 rayOrigin = originPos + currentUp * rayLift;
+        RaycastHit hit;
 
-        Vector3 up = transform.up;
-        Vector3 fwd = transform.forward;
-        Vector3 baseOrigin = rb.position + up * rayOriginLift;
-        Vector3 downDir = -up;
-
-        // ── 3-Point downward raycasts (Front / Center / Back) ──
-        Vector3 frontOrigin  = baseOrigin + fwd * raySpreadDistance;
-        Vector3 centerOrigin = baseOrigin;
-        Vector3 backOrigin   = baseOrigin - fwd * raySpreadDistance;
-
-        RaycastHit hitFront, hitCenter, hitBack;
-        bool gotFront  = Physics.Raycast(frontOrigin,  downDir, out hitFront,  downRayLength, walkableLayers, QueryTriggerInteraction.Ignore);
-        bool gotCenter = Physics.Raycast(centerOrigin, downDir, out hitCenter, downRayLength, walkableLayers, QueryTriggerInteraction.Ignore);
-        bool gotBack   = Physics.Raycast(backOrigin,   downDir, out hitBack,   downRayLength, walkableLayers, QueryTriggerInteraction.Ignore);
-
-        // Average the normals and points of all successful hits
-        Vector3 avgNormal = Vector3.zero;
-        Vector3 avgPoint  = Vector3.zero;
-        int hitCount = 0;
-
-        if (gotFront)  { avgNormal += hitFront.normal;  avgPoint += hitFront.point;  hitCount++; }
-        if (gotCenter) { avgNormal += hitCenter.normal;  avgPoint += hitCenter.point;  hitCount++; }
-        if (gotBack)   { avgNormal += hitBack.normal;    avgPoint += hitBack.point;    hitCount++; }
-
-        if (hitCount > 0)
+        // 1. Direct downward cast under this probe
+        if (Physics.Raycast(rayOrigin, -currentUp, out hit, probeLength, walkableLayers, QueryTriggerInteraction.Ignore))
         {
-            avgNormal = (avgNormal / hitCount).normalized;
-            avgPoint  /= hitCount;
-            result.found  = true;
-            result.normal = avgNormal;
-            result.point  = avgPoint;
+            result.found = true;
+            result.point = hit.point;
+            result.normal = hit.normal;
+            return result;
         }
 
-        // ── Forward Antenna Ray (detect upcoming 90° walls) ──
-        if (moveIntent > 0.01f)
+        // 2. Inner corner (Wall in front): probe forward if this is the front probe
+        if (isFront && Physics.Raycast(rayOrigin, transform.forward, out hit, probeSpacing * 1.5f, walkableLayers, QueryTriggerInteraction.Ignore))
         {
-            Vector3 antennaOrigin = rb.position + up * antennaLift;
-            RaycastHit antennaHit;
-
-            if (Physics.Raycast(antennaOrigin, fwd, out antennaHit, antennaLength, walkableLayers, QueryTriggerInteraction.Ignore))
-            {
-                // Blend the wall normal into the result so the character begins
-                // tilting toward the wall before physically reaching it
-                result.normal = Vector3.Slerp(result.normal, antennaHit.normal, antennaBlend).normalized;
-                result.point  = antennaHit.point;
-                result.found  = true;
-            }
+            result.found = true;
+            result.point = hit.point;
+            result.normal = hit.normal;
+            return result;
         }
 
-        // ── Outer-Corner Wrap Ray (catch side faces when stepping over ledges) ──
-        if (!result.found || hitCount < 2)
+        // 3. Outer corner (Ledge drop): probe angled down-backwards/inwards toward corner
+        Vector3 wrapDir = (-currentUp - transform.forward * 0.5f).normalized;
+        if (Physics.Raycast(rayOrigin + transform.forward * 0.2f, wrapDir, out hit, probeLength * 1.5f, walkableLayers, QueryTriggerInteraction.Ignore))
         {
-            Vector3 wrapOrigin = baseOrigin + fwd * wrapRayForwardOffset;
-            Vector3 wrapDir    = (-fwd - up).normalized;
-            RaycastHit wrapHit;
+            result.found = true;
+            result.point = hit.point;
+            result.normal = hit.normal;
+            return result;
+        }
 
-            if (Physics.Raycast(wrapOrigin, wrapDir, out wrapHit, wrapRayLength, walkableLayers, QueryTriggerInteraction.Ignore))
-            {
-                if (result.found)
-                {
-                    // Supplement existing data
-                    result.normal = Vector3.Slerp(result.normal, wrapHit.normal, 0.5f).normalized;
-                    result.point  = Vector3.Lerp(result.point, wrapHit.point, 0.5f);
-                }
-                else
-                {
-                    result.normal = wrapHit.normal;
-                    result.point  = wrapHit.point;
-                }
-                result.found = true;
-            }
+        // Fallback: estimate point on current plane
+        result.found = false;
+        result.point = originPos - currentUp * surfaceOffset;
+        result.normal = currentUp;
+        return result;
+    }
+
+    private ProbeResult ProbeCenter(Vector3 centerPos)
+    {
+        ProbeResult result;
+        Vector3 rayOrigin = centerPos + currentUp * rayLift;
+        RaycastHit hit;
+
+        if (Physics.Raycast(rayOrigin, -currentUp, out hit, probeLength * 1.2f, walkableLayers, QueryTriggerInteraction.Ignore))
+        {
+            result.found = true;
+            result.point = hit.point;
+            result.normal = hit.normal;
+        }
+        else
+        {
+            result.found = false;
+            result.point = centerPos - currentUp * surfaceOffset;
+            result.normal = currentUp;
         }
 
         return result;
@@ -458,31 +430,27 @@ public class LizardController : MonoBehaviour
     {
         if (!drawGizmos) return;
 
-        Vector3 up  = transform.up;
+        Vector3 up = transform.up;
         Vector3 fwd = transform.forward;
-        Vector3 baseOrigin = transform.position + up * rayOriginLift;
-        Vector3 downDir = -up;
 
-        // 3-point down rays
+        // Draw probe rays
         Gizmos.color = Color.green;
-        Gizmos.DrawRay(baseOrigin, downDir * downRayLength);                                // Center
-        Gizmos.color = new Color(0.2f, 1f, 0.5f);
-        Gizmos.DrawRay(baseOrigin + fwd * raySpreadDistance, downDir * downRayLength);       // Front
-        Gizmos.color = new Color(0.5f, 1f, 0.2f);
-        Gizmos.DrawRay(baseOrigin - fwd * raySpreadDistance, downDir * downRayLength);       // Back
+        Gizmos.DrawRay(transform.position + fwd * probeSpacing + up * rayLift, -up * probeLength);
+        Gizmos.DrawRay(transform.position - fwd * probeSpacing + up * rayLift, -up * probeLength);
+        Gizmos.DrawRay(transform.position + up * rayLift, -up * probeLength);
 
-        // Antenna ray
-        Gizmos.color = Color.cyan;
-        Gizmos.DrawRay(transform.position + up * antennaLift, fwd * antennaLength);
+        // Draw contact points
+        Gizmos.color = Color.red;
+        Gizmos.DrawSphere(dbgFrontPoint, 0.04f);
+        Gizmos.DrawSphere(dbgBackPoint, 0.04f);
+        Gizmos.DrawSphere(dbgCenterPoint, 0.04f);
 
-        // Wrap ray
+        // Draw procedural spine line
         Gizmos.color = Color.yellow;
-        Vector3 wrapOrigin = baseOrigin + fwd * wrapRayForwardOffset;
-        Vector3 wrapDir = (-fwd - up).normalized;
-        Gizmos.DrawRay(wrapOrigin, wrapDir * wrapRayLength);
+        Gizmos.DrawLine(dbgBackPoint, dbgFrontPoint);
 
-        // Current normal indicator
+        // Draw current surface normal
         Gizmos.color = Color.magenta;
-        Gizmos.DrawRay(transform.position, currentNormal * 0.5f);
+        Gizmos.DrawRay(transform.position, currentUp * 0.5f);
     }
 }
