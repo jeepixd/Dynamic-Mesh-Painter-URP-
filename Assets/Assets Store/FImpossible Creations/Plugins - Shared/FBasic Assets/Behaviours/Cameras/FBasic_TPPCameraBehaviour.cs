@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 
 namespace FIMSpace.Basics
 {
@@ -99,12 +99,16 @@ namespace FIMSpace.Basics
         /// </summary>
         private void LateUpdate()
         {
+            if (GameStateManager.Instance != null && GameStateManager.Instance.CurrentState == GameStateManager.GameState.Painting) return;
             if (UpdateClock != EFUpdateClock.LateUpdate) return;
             UpdateMethods();
         }
 
         private void Update()
         {
+            if (GameStateManager.Instance != null && GameStateManager.Instance.CurrentState == GameStateManager.GameState.Painting)
+                return;
+
             if (Input.GetMouseButtonDown(1) )
                 if (Cursor.lockState != CursorLockMode.Locked) HelperSwitchCursor();
 
@@ -117,6 +121,7 @@ namespace FIMSpace.Basics
 
         private void FixedUpdate()
         {
+            if (GameStateManager.Instance != null && GameStateManager.Instance.CurrentState == GameStateManager.GameState.Painting) return;
             if (UpdateClock != EFUpdateClock.FixedUpdate) return;
             UpdateMethods();
         }
