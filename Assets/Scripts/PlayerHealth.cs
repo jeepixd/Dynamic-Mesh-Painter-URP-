@@ -14,7 +14,10 @@ public class PlayerHealth: MonoBehaviour{
     public static event Action<int> OnHealthChanged;
     public int CurrentHealth{get; private set;}
     public HealthStatus Status {get; private set;}
-    public void Awake(){
+    public static PlayerHealth Instance{get; private set;}
+    private void Awake(){
+        Instance = this;
+        
         CurrentHealth = maxHealth;
         Status = HealthStatus.Heathly;   
     }
