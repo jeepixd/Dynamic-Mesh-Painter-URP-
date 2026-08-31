@@ -16,9 +16,9 @@ public class PlayerUI: MonoBehaviour
     private void UpdateHealthUI(int newHealth)
     {
         if(newHealth<=0){
-            Debug.log("Game Over Screen Displayed");
+            Debug.Log("Game Over Screen Displayed");
         }else if(newHealth<=30){
-            Debug.log("Red Vigneette enabled");
+            Debug.Log("Red Vigneette enabled");
         }
         Debug.Log("health:"+newHealth);
 
