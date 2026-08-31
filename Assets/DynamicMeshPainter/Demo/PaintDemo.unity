@@ -335,6 +335,7 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 4294967295
   maxRayDistance: Infinity
+  showHoverCursor: 1
   samplesPerPixel: 4
 --- !u!4 &1452219833
 Transform:
