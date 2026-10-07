@@ -1,0 +1,95 @@
+// Jeevsan — Dynamic Mesh Painter
+// SkinnedMeshRaycast.compute
+// High-performance GPU Ray-Triangle Intersection for Skinned Meshes
+
+#pragma kernel RaycastMesh
+
+struct RaycastHitResult
+{
+    float distance;
+    float u;
+    float v;
+    uint triangleIndex;
+};
+
+// Inputs
+float3 _RayOrigin;
+float3 _RayDirection;
+uint _TriangleCount;
+uint _VertexStride;
+uint _IndexFormat; // 0 for 16-bit, 1 for 32-bit
+
+ByteAddressBuffer _VertexBuffer;
+ByteAddressBuffer _IndexBuffer;
+
+// Output - Appends all valid triangle hits along the ray
+AppendStructuredBuffer<RaycastHitResult> _HitBuffer; 
+
+uint GetIndex(uint i)
+{
+    if (_IndexFormat == 0) // 16-bit indices
+    {
+        uint byteOffset = i * 2;
+        uint word = _IndexBuffer.Load(byteOffset & ~3);
+        // Extract the correct 16 bits based on memory alignment
+        return (byteOffset % 4 == 0) ? (word & 0xFFFF) : (word >> 16);
+    }
+    else // 32-bit indices
+    {
+        return _IndexBuffer.Load(i * 4);
+    }
+}
+
+float3 GetVertexPosition(uint index)
+{
+    // Vertex position is always the first 12 bytes of a Unity vertex buffer struct
+    return asfloat(_VertexBuffer.Load3(index * _VertexStride));
+}
+
+[numthreads(64, 1, 1)]
+void RaycastMesh (uint3 id : SV_DispatchThreadID)
+{
+    uint triIndex = id.x;
+    if (triIndex >= _TriangleCount) return;
+
+    // Fetch indices for this triangle
+    uint i0 = GetIndex(triIndex * 3 + 0);
+    uint i1 = GetIndex(triIndex * 3 + 1);
+    uint i2 = GetIndex(triIndex * 3 + 2);
+
+    // Fetch world/object space vertices
+    float3 v0 = GetVertexPosition(i0);
+    float3 v1 = GetVertexPosition(i1);
+    float3 v2 = GetVertexPosition(i2);
+
+    // Möller–Trumbore intersection algorithm
+    float3 edge1 = v1 - v0;
+    float3 edge2 = v2 - v0;
+    float3 h = cross(_RayDirection, edge2);
+    float a = dot(edge1, h);
+
+    // Backface culling & parallel ray check
+    if (a < 0.0000001f) return;
+
+    float f = 1.0f / a;
+    float3 s = _RayOrigin - v0;
+    float u = f * dot(s, h);
+    if (u < 0.0f || u > 1.0f) return;
+
+    float3 q = cross(s, edge1);
+    float v = f * dot(_RayDirection, q);
+    if (v < 0.0f || u + v > 1.0f) return;
+
+    float t = f * dot(edge2, q);
+    
+    // If we have a valid hit in front of the ray origin
+    if (t > 0.0001f)
+    {
+        RaycastHitResult result;
+        result.distance = t;
+        result.u = u;
+        result.v = v;
+        result.triangleIndex = triIndex;
+        _HitBuffer.Append(result);
+    }
+}
