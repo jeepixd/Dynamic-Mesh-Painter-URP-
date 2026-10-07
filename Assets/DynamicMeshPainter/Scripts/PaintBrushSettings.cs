@@ -44,6 +44,10 @@ namespace Jeevsan.DynamicMeshPainter
         [Range(0f, 1f)]
         public float DefaultOpacity = 1.0f;
 
+        [Header("Brush Textures")]
+        [Tooltip("Optional brush shape textures. Null entries use procedural circle. Cycle through with Shift+] and Shift+[.")]
+        public Texture2D[] BrushTextures;
+
         // ========================= Accessors =================================
 
         /// <summary>Returns the color at index i, clamped to palette bounds. Falls back to red.</summary>
@@ -54,10 +58,17 @@ namespace Jeevsan.DynamicMeshPainter
         public float GetSizeByIndex(int i)
             => (i >= 0 && i < BrushSizePresets.Length) ? BrushSizePresets[i] : 0.04f;
 
+        /// <summary>Returns the brush texture at index i. Returns null (procedural circle) for out-of-bounds.</summary>
+        public Texture2D GetBrushTextureByIndex(int i)
+            => (i >= 0 && BrushTextures != null && i < BrushTextures.Length) ? BrushTextures[i] : null;
+
         /// <summary>Total number of colors in the palette.</summary>
         public int ColorCount => ColorPalette != null ? ColorPalette.Length : 0;
 
         /// <summary>Total number of size presets.</summary>
         public int SizePresetCount => BrushSizePresets != null ? BrushSizePresets.Length : 0;
+
+        /// <summary>Total number of brush textures.</summary>
+        public int BrushTextureCount => BrushTextures != null ? BrushTextures.Length : 0;
     }
 }
