@@ -1,6 +1,7 @@
 // Jeevsan — Dynamic Mesh Painter
 // PaintBrush.shader
 // URP-compatible blit shader that composites a single brush stamp onto a RenderTexture canvas.
+// Supports both procedural circle brushes and texture-based brush stamps.
 // Used internally by RuntimeMeshPainter — do not assign to scene materials directly.
 
 Shader "Jeevsan/PaintBrush"
@@ -8,12 +9,16 @@ Shader "Jeevsan/PaintBrush"
     Properties
     {
         _MainTex     ("Current Canvas",     2D)                   = "white" {}
+        _BrushTex    ("Brush Shape",        2D)                   = "white" {}
         _BrushColor  ("Brush Color",        Color)                = (1, 0, 0, 1)
         _BrushPos    ("Brush UV Position",  Vector)               = (0.5, 0.5, 0, 0)
         _BrushSize   ("Brush Size",         Range(0.001, 0.5))    = 0.05
         _BrushHard   ("Brush Hardness",     Range(0.0, 1.0))      = 0.8
         _BrushOpa    ("Brush Opacity",      Range(0.0, 1.0))      = 1.0
         _AspectRatio ("Texture Aspect W/H", Float)                = 1.0
+        _UseBrushTex ("Use Brush Texture",  Float)                = 0
+        _BrushRotation("Brush Rotation",    Float)                = 0
+        _IsDecal     ("Is Decal",           Float)                = 0
     }
 
     SubShader
@@ -55,6 +60,8 @@ Shader "Jeevsan/PaintBrush"
 
             TEXTURE2D(_MainTex);
             SAMPLER(sampler_MainTex);
+            TEXTURE2D(_BrushTex);
+            SAMPLER(sampler_BrushTex);
 
             CBUFFER_START(UnityPerMaterial)
                 float4 _MainTex_ST;
@@ -64,6 +71,9 @@ Shader "Jeevsan/PaintBrush"
                 float  _BrushHard;
                 float  _BrushOpa;
                 float  _AspectRatio;
+                float  _UseBrushTex;
+                float  _BrushRotation;
+                float  _IsDecal;
             CBUFFER_END
 
             Varyings vert(Attributes IN)
@@ -85,14 +95,44 @@ Shader "Jeevsan/PaintBrush"
                 diff.x *= _AspectRatio;
                 float dist = length(diff) / _BrushSize;   // 0 = centre, 1 = edge
 
+                // Apply rotation for texture sampling
+                float rads = radians(_BrushRotation);
+                float s, c;
+                sincos(rads, s, c);
+                float2x2 rotMatrix = float2x2(c, s, -s, c);
+                float2 rotDiff = mul(rotMatrix, diff);
+
                 // 3. Soft circular falloff driven by hardness.
-                //    _BrushHard = 1.0 -> hard pixel-perfect edge
-                //    _BrushHard = 0.0 -> fully feathered gradient falloff
-                float alpha = 1.0 - smoothstep(_BrushHard, 1.0, dist);
+                float alpha = 1.0;
+                if (_IsDecal < 0.5)
+                {
+                    alpha = 1.0 - smoothstep(_BrushHard, 1.0, dist);
+                }
                 alpha = saturate(alpha) * _BrushOpa * _BrushColor.a;
 
-                // 4. Alpha-blend brush colour over the existing canvas.
-                half3 blended = lerp(canvas.rgb, _BrushColor.rgb, alpha);
+                half3 paintColor = _BrushColor.rgb;
+
+                // 4. Optional: multiply by brush texture mask for custom shapes.
+                if (_UseBrushTex > 0.5)
+                {
+                    float2 brushUV = (rotDiff / _BrushSize) * 0.5 + 0.5;
+                    bool outside = brushUV.x < 0.0 || brushUV.x > 1.0 || brushUV.y < 0.0 || brushUV.y > 1.0;
+                    
+                    // Clamp to avoid sampling outside the brush texture
+                    brushUV = saturate(brushUV);
+                    half4 texSample = SAMPLE_TEXTURE2D(_BrushTex, sampler_BrushTex, brushUV);
+                    
+                    half brushMask = outside ? 0.0 : texSample.a;
+                    alpha *= brushMask;
+                    
+                    if (_IsDecal > 0.5)
+                    {
+                        paintColor = texSample.rgb;
+                    }
+                }
+
+                // 5. Alpha-blend brush colour over the existing canvas.
+                half3 blended = lerp(canvas.rgb, paintColor, alpha);
                 return half4(blended, canvas.a);
             }
             ENDHLSL
