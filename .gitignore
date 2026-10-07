@@ -73,3 +73,11 @@ crashlytics-build.properties
 # Temporary auto-generated Android Assets
 /[Aa]ssets/[Ss]treamingAssets/aa.meta
 /[Aa]ssets/[Ss]treamingAssets/aa/*
+
+# Agents and Teamwork Artifacts
+.agents/
+
+# Unity Test Framework temporary files
+TestResults*.xml
+/[Aa]ssets/InitTestScene*
+bug_result.txt
