@@ -30,10 +30,26 @@ namespace Jeevsan.DynamicMeshPainter
         [SerializeField, Range(0f, 1f)] private float fallbackHardness = 0.8f;
         [SerializeField, Range(0f, 1f)] private float fallbackOpacity = 1.0f;
 
+        [Header("Brush Mode")]
+        [Tooltip("Starting brush mode.")]
+        [SerializeField] private BrushMode startingMode = BrushMode.Paint;
+        private BrushMode _currentMode;
+        private bool _eyedropperActive = false;
+
+        [Header("3D Projection")]
+        [Tooltip("Active projection mode: UV2D uses 2D UV blits; Project3D projects based on 3D Euclidean distance and OBB volumes.")]
+        [SerializeField] private PaintProjectionMode projectionMode = PaintProjectionMode.UV2D;
+        [Tooltip("Active brush radius in 3D world units when in Project3D mode.")]
+        [SerializeField] private float activeBrushRadius3D = 0.15f;
+
         [Header("Raycasting")]
         [Tooltip("Only meshes on these layers can be painted. Defaults to Everything.")]
         [SerializeField] private LayerMask paintableLayers = ~0;
         [SerializeField] private float maxRayDistance = Mathf.Infinity;
+
+        [Header("Compute Shaders")]
+        [Tooltip("Compute Shader for Skinned Mesh Raycasting. Required to paint on animated characters.")]
+        [SerializeField] private ComputeShader skinnedMeshRaycastShader;
 
         [Header("Hover Indicator")]
         [Tooltip("Draw a visual circular brush cursor while hovering in painting mode.")]
@@ -53,18 +69,56 @@ namespace Jeevsan.DynamicMeshPainter
 
         // The painter hit on pointer-down (held for the entire stroke).
         private RuntimeMeshPainter _activePainter;
+        private RuntimeMeshPainter _lastPaintedPainter; // track for undo
 
         // Current hover information
         private PaintHitResult _hoverHit;
         private Texture2D _cursorTex;
 
+        private readonly RaycastHit[] _hitBuffer = new RaycastHit[32];
+
         // ============================== Properties ===========================
 
+        /// <summary>Active camera used for raycasting.</summary>
+        public Camera PaintCamera { get => paintCamera; set => paintCamera = value; }
+
+        /// <summary>Active projection mode for raycasting and stroke application.</summary>
+        public PaintProjectionMode ProjectionMode
+        {
+            get => projectionMode;
+            set => projectionMode = value;
+        }
+
+        /// <summary>Active brush radius in 3D world units when in Project3D mode.</summary>
+        public float ActiveBrushRadius3D
+        {
+            get => activeBrushRadius3D;
+            set => activeBrushRadius3D = Mathf.Max(0.001f, value);
+        }
+
+        /// <summary>API method to toggle or set the projection mode.</summary>
+        public void SetProjectionMode(PaintProjectionMode mode)
+        {
+            ProjectionMode = mode;
+        }
+
         /// <summary>Currently active brush color.</summary>
-        public Color ActiveColor { get; private set; }
+        public Color ActiveColor { get; set; }
 
         /// <summary>Currently active brush size (UV scale).</summary>
-        public float ActiveSize { get; private set; }
+        public float ActiveSize { get; set; }
+
+        public BrushMode CurrentMode
+        {
+            get => _currentMode;
+            set => _currentMode = value;
+        }
+
+        public float ActiveHardness { get; set; }
+        public float ActiveOpacity { get; set; }
+
+        /// <summary>The most recently painted object. Useful for hooking up a global Undo UI button.</summary>
+        public RuntimeMeshPainter LastPaintedCanvas => _lastPaintedPainter;
 
         public struct PaintHitResult
         {
@@ -81,6 +135,7 @@ namespace Jeevsan.DynamicMeshPainter
             if (paintCamera == null)
                 paintCamera = Camera.main;
 
+            _currentMode = startingMode;
             ApplySettingsToController();
             CreateCursorTexture();
         }
@@ -147,22 +202,46 @@ namespace Jeevsan.DynamicMeshPainter
 
             if (isPainting)
             {
+                if (_eyedropperActive)
+                {
+                    if (Input.GetMouseButtonDown(0) || (Input.touchCount > 0 && Input.GetTouch(0).phase == TouchPhase.Began))
+                    {
+                        PaintHitResult hit = RaycastPaintSurface(pointerPos);
+                        if (hit.isValid && hit.painter != null && hit.painter.Canvas != null)
+                        {
+                            ActiveColor = PaintColorPicker.PickColorFast(hit.painter.Canvas, hit.textureCoord);
+                        }
+                        _eyedropperActive = false;
+                    }
+                    return;
+                }
+
                 if (!_wasPainting)
                 {
-                    // Stroke just started — find which painter we're hitting via robust RaycastAll
+                    // Stroke just started — find which painter we're hitting via robust Raycast
                     PaintHitResult hit = RaycastPaintSurface(pointerPos);
                     _activePainter = hit.isValid ? hit.painter : null;
 
                     if (_activePainter != null)
                     {
+                        _activePainter.BeginStroke();
+                        _lastPaintedPainter = _activePainter;
                         ApplyBrushSettingsToPainter(_activePainter);
-                        _activePainter.PaintAtUV(hit.textureCoord);
+
+                        if (projectionMode == PaintProjectionMode.Project3D)
+                        {
+                            _activePainter.PaintAt3D(hit.worldPoint, hit.worldNormal, ActiveColor, activeBrushRadius3D, ActiveHardness, _currentMode);
+                        }
+                        else
+                        {
+                            _activePainter.PaintAtUV(hit.textureCoord);
+                        }
                     }
 
                     _prevPointerPos = pointerPos;
                     _wasPainting = true;
                 }
-                else if (_activePainter != null)
+                else if (_activePainter != null && _currentMode != BrushMode.Fill)
                 {
                     // Continue stroke — interpolate between last and current position
                     float dist = Vector2.Distance(_prevPointerPos, pointerPos);
@@ -174,7 +253,14 @@ namespace Jeevsan.DynamicMeshPainter
                         PaintHitResult sampleHit = RaycastPaintSurface(sampleScreen);
                         if (sampleHit.isValid && sampleHit.painter == _activePainter)
                         {
-                            _activePainter.PaintAtUV(sampleHit.textureCoord);
+                            if (projectionMode == PaintProjectionMode.Project3D)
+                            {
+                                _activePainter.PaintAt3D(sampleHit.worldPoint, sampleHit.worldNormal, ActiveColor, activeBrushRadius3D, ActiveHardness, _currentMode);
+                            }
+                            else
+                            {
+                                _activePainter.PaintAtUV(sampleHit.textureCoord);
+                            }
                         }
                     }
 
@@ -183,6 +269,10 @@ namespace Jeevsan.DynamicMeshPainter
             }
             else
             {
+                if (_wasPainting && _activePainter != null)
+                {
+                    _activePainter.EndStroke();
+                }
                 // Pointer released — stroke ended
                 _activePainter = null;
                 _wasPainting = false;
@@ -210,6 +300,48 @@ namespace Jeevsan.DynamicMeshPainter
             // Decrease size: [
             if (Input.GetKeyDown(KeyCode.LeftBracket))
                 CycleSize(-1);
+
+            // Undo: U (Changed from Ctrl+Z to prevent Unity Editor conflict)
+            if (Input.GetKeyDown(KeyCode.U))
+            {
+                UndoActivePainter();
+            }
+
+            // Redo: R (Changed from Ctrl+Y to prevent Unity Editor conflict)
+            if (Input.GetKeyDown(KeyCode.R))
+            {
+                RedoActivePainter();
+            }
+
+            // Erase: E
+            if (Input.GetKeyDown(KeyCode.E))
+            {
+                _currentMode = _currentMode == BrushMode.Erase ? BrushMode.Paint : BrushMode.Erase;
+            }
+
+            // Fill: F
+            if (Input.GetKeyDown(KeyCode.F))
+            {
+                _currentMode = _currentMode == BrushMode.Fill ? BrushMode.Paint : BrushMode.Fill;
+            }
+
+            // Eyedropper: I
+            if (Input.GetKeyDown(KeyCode.I))
+            {
+                _eyedropperActive = !_eyedropperActive;
+            }
+        }
+
+        private void UndoActivePainter()
+        {
+            if (_lastPaintedPainter != null)
+                _lastPaintedPainter.Undo();
+        }
+
+        private void RedoActivePainter()
+        {
+            if (_lastPaintedPainter != null)
+                _lastPaintedPainter.Redo();
         }
 
         // ============================== Robust Raycasting ====================
@@ -225,42 +357,150 @@ namespace Jeevsan.DynamicMeshPainter
             if (paintCamera == null) return result;
 
             Ray ray = paintCamera.ScreenPointToRay(screenPos);
-            RaycastHit[] hits = Physics.RaycastAll(ray, maxRayDistance, paintableLayers);
+            int hitCount = Physics.RaycastNonAlloc(ray, _hitBuffer, maxRayDistance, paintableLayers);
 
-            if (hits == null || hits.Length == 0) return result;
+            if (hitCount == 0) return result;
 
             // Sort hits from closest to furthest
-            System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+            SortHitsByDistance(_hitBuffer, hitCount);
 
-            foreach (var hit in hits)
+            for (int i = 0; i < hitCount; i++)
             {
+                var hit = _hitBuffer[i];
                 if (hit.collider.isTrigger) continue;
 
                 // Look for RuntimeMeshPainter on the hit object or its hierarchy
                 var painter = hit.collider.GetComponent<RuntimeMeshPainter>() ??
-                              hit.collider.GetComponentInParent<RuntimeMeshPainter>() ??
-                              hit.collider.GetComponentInChildren<RuntimeMeshPainter>();
+                              hit.collider.GetComponentInParent<RuntimeMeshPainter>();
+
+                // If not found directly or in parent, check children (e.g. primitive collider on root, mesh on children).
+                // Mixamo puts tiny Beta_Joints before massive Beta_Surface. We must pick the largest one.
+                if (painter == null)
+                {
+                    var childPainters = hit.collider.GetComponentsInChildren<RuntimeMeshPainter>();
+                    float maxBounds = -1f;
+                    foreach (var cp in childPainters)
+                    {
+                        var smrCheck = cp.GetComponent<SkinnedMeshRenderer>();
+                        if (smrCheck != null)
+                        {
+                            float vol = smrCheck.localBounds.size.x * smrCheck.localBounds.size.y * smrCheck.localBounds.size.z;
+                            if (vol > maxBounds)
+                            {
+                                maxBounds = vol;
+                                painter = cp;
+                            }
+                        }
+                        else if (painter == null)
+                        {
+                            painter = cp; // fallback for non-skinned meshes
+                        }
+                    }
+                }
 
                 if (painter != null)
                 {
-                    result.isValid = true;
-                    result.painter = painter;
-                    result.textureCoord = hit.textureCoord;
-                    result.worldPoint = hit.point;
-                    result.worldNormal = hit.normal;
-                    return result;
+                    // Check if we hit an animated Skinned Mesh
+                    var smr = painter.GetComponent<SkinnedMeshRenderer>();
+                    if (smr != null && skinnedMeshRaycastShader != null)
+                    {
+                        // Use the Compute Shader raycaster for exact hit detection on deformed vertices
+                        SkinnedRaycastHit smrHit = SkinnedMeshRaycaster.Raycast(smr, ray, skinnedMeshRaycastShader);
+                        if (smrHit.isValid)
+                        {
+                            result.isValid = true;
+                            result.painter = painter;
+                            result.textureCoord = smrHit.textureCoord;
+                            result.worldPoint = smrHit.point;
+                            result.worldNormal = -ray.direction; // Project perfectly from the camera view
+                            return result;
+                        }
+                    }
+                    else if (hit.collider is MeshCollider)
+                    {
+                        // Standard static mesh raycast
+                        result.isValid = true;
+                        result.painter = painter;
+                        result.textureCoord = hit.textureCoord;
+                        result.worldPoint = hit.point;
+                        result.worldNormal = hit.normal; // Mesh colliders have accurate normals
+                        return result;
+                    }
                 }
             }
 
             return result;
         }
 
+        private static void SortHitsByDistance(RaycastHit[] hits, int count)
+        {
+            for (int i = 1; i < count; i++)
+            {
+                var key = hits[i];
+                int j = i - 1;
+                while (j >= 0 && hits[j].distance > key.distance)
+                {
+                    hits[j + 1] = hits[j];
+                    j--;
+                }
+                hits[j + 1] = key;
+            }
+        }
+
         private void ApplyBrushSettingsToPainter(RuntimeMeshPainter painter)
         {
+            painter.ProjectionMode = projectionMode;
+            painter.BrushRadius3D = activeBrushRadius3D;
+            painter.CurrentBrushMode = _currentMode;
             painter.BrushColor = ActiveColor;
             painter.BrushSize = ActiveSize;
-            painter.BrushHardness = brushSettings != null ? brushSettings.DefaultHardness : fallbackHardness;
-            painter.BrushOpacity = brushSettings != null ? brushSettings.DefaultOpacity : fallbackOpacity;
+            painter.BrushHardness = ActiveHardness;
+            painter.BrushOpacity = ActiveOpacity;
+        }
+
+        // ============================== Decal Stamping Routing ================
+
+        /// <summary>
+        /// Stamps a sticker decal at the given screen position, automatically routing
+        /// to StampSticker3D (Project3D mode) or PaintDecalAtUV (UV2D mode).
+        /// </summary>
+        public bool StampStickerAtScreen(
+            Vector2 screenPos,
+            Texture2D decal,
+            float rotationDegrees = 0f,
+            float size = 0.1f,
+            float opacity = 1.0f)
+        {
+            PaintHitResult hit = RaycastPaintSurface(screenPos);
+            if (!hit.isValid || hit.painter == null) return false;
+
+            StampSticker(hit, decal, rotationDegrees, size, opacity);
+            return true;
+        }
+
+        /// <summary>
+        /// Stamps a sticker decal at a pre-calculated hit result, automatically routing based on ProjectionMode.
+        /// </summary>
+        public void StampSticker(
+            PaintHitResult hit,
+            Texture2D decal,
+            float rotationDegrees = 0f,
+            float size = 0.1f,
+            float opacity = 1.0f)
+        {
+            if (!hit.isValid || hit.painter == null) return;
+
+            hit.painter.BeginStroke();
+            if (projectionMode == PaintProjectionMode.Project3D)
+            {
+                Vector3 up = paintCamera != null ? paintCamera.transform.up : Vector3.up;
+                hit.painter.StampSticker3D(decal, hit.worldPoint, hit.worldNormal, up, new Vector3(size, size, size), ActiveColor, opacity);
+            }
+            else
+            {
+                hit.painter.PaintDecalAtUV(hit.textureCoord, decal, rotationDegrees, size, opacity);
+            }
+            hit.painter.EndStroke();
         }
 
         // ============================== Palette / Size Cycling ===============
@@ -295,6 +535,19 @@ namespace Jeevsan.DynamicMeshPainter
             ActiveSize = Mathf.Clamp(size, 0.005f, 0.4f);
         }
 
+        /// <summary>Sets the active brush mode.</summary>
+        public void SetBrushMode(BrushMode mode)
+        {
+            _currentMode = mode;
+            _eyedropperActive = false;
+        }
+
+        /// <summary>Enables the eyedropper for picking colors from the canvas.</summary>
+        public void EnableEyedropper()
+        {
+            _eyedropperActive = true;
+        }
+
         // ============================== Utility ==============================
 
         /// <summary>Clears all RuntimeMeshPainters found in the scene. Use with care.</summary>
@@ -313,11 +566,15 @@ namespace Jeevsan.DynamicMeshPainter
             {
                 ActiveColor = brushSettings.GetColorByIndex(0);
                 ActiveSize = brushSettings.GetSizeByIndex(0);
+                ActiveHardness = brushSettings.DefaultHardness;
+                ActiveOpacity = brushSettings.DefaultOpacity;
             }
             else
             {
                 ActiveColor = fallbackColor;
                 ActiveSize = fallbackBrushSize;
+                ActiveHardness = fallbackHardness;
+                ActiveOpacity = fallbackOpacity;
             }
         }
 
@@ -335,11 +592,41 @@ namespace Jeevsan.DynamicMeshPainter
             if (!showHoverCursor || !enabled) return;
 
             Vector2 mousePos = Event.current.mousePosition;
-            float pixelRadius = Mathf.Clamp(ActiveSize * 300f, 8f, 100f);
+            
+            // Draw text
+            string modeText = _eyedropperActive ? "Pick" : (_currentMode == BrushMode.Fill ? "Fill" : (_currentMode == BrushMode.Erase ? "Erase" : "Paint"));
+            GUI.Label(new Rect(mousePos.x + 15, mousePos.y + 15, 100, 20), modeText);
 
-            // Draw brush color indicator ring at mouse cursor
-            Color ringColor = _hoverHit.isValid ? ActiveColor : new Color(ActiveColor.r, ActiveColor.g, ActiveColor.b, 0.5f);
-            DrawCircleGUI(mousePos, pixelRadius, ringColor);
+            if (_eyedropperActive)
+            {
+                // Crosshair
+                Color col = Color.white;
+                DrawLineGUI(mousePos - new Vector2(10, 0), mousePos + new Vector2(10, 0), col, 2f);
+                DrawLineGUI(mousePos - new Vector2(0, 10), mousePos + new Vector2(0, 10), col, 2f);
+            }
+            else
+            {
+                float pixelRadius = Mathf.Clamp(ActiveSize * 300f, 8f, 100f);
+
+                if (_currentMode == BrushMode.Erase)
+                {
+                    DrawCircleGUI(mousePos, pixelRadius, Color.white);
+                    DrawLineGUI(mousePos - new Vector2(4, 4), mousePos + new Vector2(4, 4), Color.white, 2f);
+                    DrawLineGUI(mousePos - new Vector2(4, -4), mousePos + new Vector2(4, -4), Color.white, 2f);
+                }
+                else if (_currentMode == BrushMode.Fill)
+                {
+                    // Draw a bucket or a small crosshair for fill
+                    Color ringColor = _hoverHit.isValid ? ActiveColor : new Color(ActiveColor.r, ActiveColor.g, ActiveColor.b, 0.5f);
+                    DrawCircleGUI(mousePos, 12f, ringColor);
+                    DrawLineGUI(mousePos - new Vector2(6, 6), mousePos + new Vector2(6, 6), ringColor, 2f);
+                }
+                else
+                {
+                    Color ringColor = _hoverHit.isValid ? ActiveColor : new Color(ActiveColor.r, ActiveColor.g, ActiveColor.b, 0.5f);
+                    DrawCircleGUI(mousePos, pixelRadius, ringColor);
+                }
+            }
         }
 
         private void DrawCircleGUI(Vector2 center, float radius, Color col)
@@ -388,8 +675,11 @@ namespace Jeevsan.DynamicMeshPainter
             if (!enabled || !_hoverHit.isValid) return;
 
             Gizmos.color = ActiveColor;
-            Gizmos.DrawWireSphere(_hoverHit.worldPoint, 0.05f);
-            Gizmos.DrawRay(_hoverHit.worldPoint, _hoverHit.worldNormal * 0.1f);
+            float radius = (projectionMode == PaintProjectionMode.Project3D) 
+                ? (_hoverHit.painter != null ? _hoverHit.painter.BrushRadius3D : activeBrushRadius3D) 
+                : 0.05f;
+            Gizmos.DrawWireSphere(_hoverHit.worldPoint, radius);
+            Gizmos.DrawRay(_hoverHit.worldPoint, _hoverHit.worldNormal * radius);
         }
 #endif
     }
