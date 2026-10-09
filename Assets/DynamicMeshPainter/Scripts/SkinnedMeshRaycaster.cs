@@ -35,9 +35,13 @@ namespace Jeevsan.DynamicMeshPainter
         private static int _kernelIndex = -1;
         private static GPUHitResult[] _readbackArray = new GPUHitResult[16];
 
-        // Zero-alloc buffers for CPU UV calculation
-        private static List<int> _triBuffer = new List<int>(65535);
-        private static List<Vector2> _uvBuffer = new List<Vector2>(65535);
+        private class MeshTopologyCache
+        {
+            public int[] triangles;
+            public Vector2[] uvs;
+        }
+
+        private static readonly Dictionary<Mesh, MeshTopologyCache> _topologyCache = new Dictionary<Mesh, MeshTopologyCache>();
 
         private static void Initialize()
         {
@@ -68,7 +72,7 @@ namespace Jeevsan.DynamicMeshPainter
 #endif
 
         /// <summary>
-        /// Frees native memory. Automatically called on application quit or exiting PlayMode.
+        /// Frees native memory and clears topology cache. Automatically called on application quit or exiting PlayMode.
         /// </summary>
         public static void Cleanup()
         {
@@ -76,6 +80,7 @@ namespace Jeevsan.DynamicMeshPainter
             _hitBuffer = null;
             _countBuffer?.Release();
             _countBuffer = null;
+            _topologyCache.Clear();
         }
 
         public static SkinnedRaycastHit Raycast(SkinnedMeshRenderer smr, Ray ray, ComputeShader computeShader)
@@ -148,24 +153,39 @@ namespace Jeevsan.DynamicMeshPainter
                     result.distance = Vector3.Distance(ray.origin, result.point);
                     result.triangleIndex = closestHit.triangleIndex;
 
-                    mesh.GetTriangles(_triBuffer, 0);
-                    mesh.GetUVs(0, _uvBuffer);
-
-                    if (_uvBuffer.Count > 0)
+                    if (!_topologyCache.TryGetValue(mesh, out var cache))
                     {
-                        int i0 = _triBuffer[(int)closestHit.triangleIndex * 3 + 0];
-                        int i1 = _triBuffer[(int)closestHit.triangleIndex * 3 + 1];
-                        int i2 = _triBuffer[(int)closestHit.triangleIndex * 3 + 2];
+                        cache = new MeshTopologyCache
+                        {
+                            triangles = mesh.triangles,
+                            uvs = mesh.uv
+                        };
+                        _topologyCache[mesh] = cache;
+                    }
 
-                        Vector2 uv0 = _uvBuffer[i0];
-                        Vector2 uv1 = _uvBuffer[i1];
-                        Vector2 uv2 = _uvBuffer[i2];
-                        
-                        float u = closestHit.u;
-                        float v = closestHit.v;
-                        float w = 1.0f - u - v;
+                    if (cache.uvs != null && cache.uvs.Length > 0 && cache.triangles != null)
+                    {
+                        int triBase = (int)closestHit.triangleIndex * 3;
+                        if (triBase + 2 < cache.triangles.Length)
+                        {
+                            int i0 = cache.triangles[triBase + 0];
+                            int i1 = cache.triangles[triBase + 1];
+                            int i2 = cache.triangles[triBase + 2];
 
-                        result.textureCoord = (uv0 * w) + (uv1 * u) + (uv2 * v);
+                            if (i0 < cache.uvs.Length && i1 < cache.uvs.Length && i2 < cache.uvs.Length)
+                            {
+                                Vector2 uv0 = cache.uvs[i0];
+                                Vector2 uv1 = cache.uvs[i1];
+                                Vector2 uv2 = cache.uvs[i2];
+                                
+                                float u = closestHit.u;
+                                float v = closestHit.v;
+                                float w = 1.0f - u - v;
+
+                                // Barycentric interpolation
+                                result.textureCoord = (uv0 * w) + (uv1 * u) + (uv2 * v);
+                            }
+                        }
                     }
                 }
             }
