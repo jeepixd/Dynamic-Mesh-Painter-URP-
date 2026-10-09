@@ -47,7 +47,6 @@ namespace Jeevsan.DynamicMeshPainter
     }
 
     [RequireComponent(typeof(Renderer))]
-    [RequireComponent(typeof(MeshCollider))]
     public partial class RuntimeMeshPainter : MonoBehaviour
     {
         // ============================== Inspector ==============================
@@ -181,6 +180,7 @@ namespace Jeevsan.DynamicMeshPainter
         private Material _brush3DMat;
         private CommandBuffer _cmdBuffer3D;
         private Mesh _bakedSkinnedMesh;
+        private int _lastBakedFrame = -1;
         private Material _floodFillMat;
         private Material _chameleonMat;
         private Renderer _rend;
@@ -474,9 +474,8 @@ namespace Jeevsan.DynamicMeshPainter
             Graphics.Blit(null, mask1, _floodFillMat, 0);
 
             // Pass 1: Ping Pong Iterate
-            // We ping pong between mask1 and mask2.
-            int iterations = Mathf.Max(canvasWidth, canvasHeight); 
-            if (iterations < 2048) iterations = 2048; // ensure at least 2048 for complex shapes
+            // Capped at 256 passes to prevent GPU timeout (TDR) crashes and UI freezes on mobile/WebGL
+            int iterations = Mathf.Clamp(Mathf.Max(canvasWidth, canvasHeight) / 4, 64, 256);
             
             RenderTexture currentMask = mask1;
             RenderTexture nextMask = mask2;
@@ -587,19 +586,8 @@ namespace Jeevsan.DynamicMeshPainter
             EnsureBrush3DMaterial();
             if (_brush3DMat == null || _canvas == null) return;
 
-            Mesh meshToDraw = GetTargetMesh();
+            Mesh meshToDraw = GetTargetMeshForDraw(out Matrix4x4 drawMatrix);
             if (meshToDraw == null) return;
-            
-            Matrix4x4 drawMatrix = transform.localToWorldMatrix;
-
-            // If animated, bake the exact deformed state (with bone scaling) to bypass transform mismatches
-            if (_rend is SkinnedMeshRenderer smr)
-            {
-                if (_bakedSkinnedMesh == null)
-                    _bakedSkinnedMesh = new Mesh();
-                smr.BakeMesh(_bakedSkinnedMesh);
-                meshToDraw = _bakedSkinnedMesh;
-            }
 
             Color paintColor = (mode == BrushMode.Erase) ? canvasBaseColor : color;
 
@@ -677,8 +665,8 @@ namespace Jeevsan.DynamicMeshPainter
             EnsureBrush3DMaterial();
             if (_brush3DMat == null || _canvas == null) return;
 
-            Mesh mesh = GetTargetMesh();
-            if (mesh == null) return;
+            Mesh meshToDraw = GetTargetMeshForDraw(out Matrix4x4 drawMatrix);
+            if (meshToDraw == null) return;
 
             Vector3 normal = worldNormal.sqrMagnitude > 0.0001f ? worldNormal.normalized : Vector3.up;
             Vector3 up = upDirection.sqrMagnitude > 0.0001f ? upDirection.normalized : Vector3.up;
@@ -725,10 +713,10 @@ namespace Jeevsan.DynamicMeshPainter
             _brush3DMat.SetVector("_BrushWorldNormal", new Vector4(normal.x, normal.y, normal.z, 0f));
             _brush3DMat.SetFloat("_NormalAngleCutoff", 0.0f);
 
-            int submeshIndex = Mathf.Clamp(materialIndex, 0, mesh.subMeshCount - 1);
+            int submeshIndex = Mathf.Clamp(materialIndex, 0, meshToDraw.subMeshCount - 1);
             int passIndex = 1; // DecalStamp3D
 
-            _cmdBuffer3D.DrawMesh(mesh, transform.localToWorldMatrix, _brush3DMat, submeshIndex, passIndex);
+            _cmdBuffer3D.DrawMesh(meshToDraw, drawMatrix, _brush3DMat, submeshIndex, passIndex);
             Graphics.ExecuteCommandBuffer(_cmdBuffer3D);
 
             OnPaintStamp?.Invoke(this, Vector2.zero);
@@ -766,6 +754,34 @@ namespace Jeevsan.DynamicMeshPainter
                 return smr.sharedMesh;
             }
             return null;
+        }
+
+        /// <summary>
+        /// Returns the mesh and local-to-world matrix ready for DrawMesh rendering.
+        /// Caches SkinnedMeshRenderer baking per-frame to eliminate CPU stalls during multi-step stroke interpolation.
+        /// </summary>
+        public Mesh GetTargetMeshForDraw(out Matrix4x4 drawMatrix)
+        {
+            drawMatrix = transform.localToWorldMatrix;
+            Mesh mesh = GetTargetMesh();
+            if (mesh == null) return null;
+
+            if (_rend is SkinnedMeshRenderer smr)
+            {
+                if (_bakedSkinnedMesh == null)
+                    _bakedSkinnedMesh = new Mesh();
+
+                // Only bake once per frame even if multiple stroke interpolation steps occur in that frame
+                if (_lastBakedFrame != Time.frameCount)
+                {
+                    smr.BakeMesh(_bakedSkinnedMesh);
+                    _lastBakedFrame = Time.frameCount;
+                }
+
+                return _bakedSkinnedMesh;
+            }
+
+            return mesh;
         }
 
         /// <summary>
