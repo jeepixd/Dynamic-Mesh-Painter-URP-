@@ -5,6 +5,7 @@
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner",
         "Jeevsan.DynamicMeshPainter",
+        "Jeevsan.DynamicMeshPainter.Netcode",
         "UnityEngine.UI",
         "Unity.Netcode.Runtime",
         "Unity.Networking.Transport"
@@ -20,6 +21,12 @@
     "defineConstraints": [
         "UNITY_INCLUDE_TESTS"
     ],
-    "versionDefines": [],
+    "versionDefines": [
+        {
+            "name": "com.unity.netcode.gameobjects",
+            "expression": "1.0.0",
+            "define": "DMP_NETCODE_SUPPORT"
+        }
+    ],
     "noEngineReferences": false
 }

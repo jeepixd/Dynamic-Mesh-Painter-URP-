@@ -2,8 +2,7 @@
     "name": "Jeevsan.DynamicMeshPainter",
     "rootNamespace": "Jeevsan.DynamicMeshPainter",
     "references": [
-        "UnityEngine.UI",
-        "Unity.Netcode.Runtime"
+        "UnityEngine.UI"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

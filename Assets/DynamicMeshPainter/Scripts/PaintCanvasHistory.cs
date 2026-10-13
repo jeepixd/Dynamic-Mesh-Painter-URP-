@@ -16,6 +16,9 @@ namespace Jeevsan.DynamicMeshPainter
         public Vector2 uv;
         public Vector3 worldPos;
         public Vector3 worldNormal;
+        public bool hasLocalTransform;
+        public Vector3 localPos;
+        public Vector3 localNormal;
         public Color color;
         public float size;
         public float hardness;

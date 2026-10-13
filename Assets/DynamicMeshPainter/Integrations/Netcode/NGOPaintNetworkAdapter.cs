@@ -2,6 +2,7 @@
 // NGOPaintNetworkAdapter.cs
 // Synchronizes paint strokes between Host and Clients using Unity Netcode for GameObjects.
 
+#if DMP_NETCODE_SUPPORT
 using System;
 using Unity.Netcode;
 using UnityEngine;
@@ -213,3 +214,4 @@ namespace Jeevsan.DynamicMeshPainter.Networking
         }
     }
 }
+#endif

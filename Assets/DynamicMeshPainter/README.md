@@ -45,7 +45,8 @@ Whether you are building interactive coloring games, character customization sui
 - **GPU-Only Painting Pipeline** — All brush blending, feathering, and stamp compositing execute entirely on the GPU via custom HLSL blit passes. Zero CPU readback during active gameplay.
 - **True 3D Decal Projection** — Flawlessly paint across UV seams and discontinuous islands using spherical 3D Euclidean distance rasterization (`Project3D` mode).
 - **Animated Skinned Mesh Support** — A dedicated high-performance Compute Shader (`SkinnedMeshRaycaster`) calculates ray-triangle intersections against dynamically deforming bones without CPU baking.
-- **Memory-Optimized Undo / Redo** — Replays mathematical `PaintCommand` structs instead of caching heavy RenderTextures. Stores 50+ undo steps using less than 5MB of VRAM for instant, lag-free restoration.
+- **Multiplayer Ready (Unity NGO)** — Full Netcode for GameObjects synchronization via `NetworkMeshPainter`. Streams live delta-strokes with minimal bandwidth and automatically syncs full canvas state to late-joining players via chunked PNG snapshots.
+- **Memory-Optimized Undo / Redo** — Replays mathematical `PaintCommand` structs instead of caching heavy RenderTextures. Stores 50+ undo steps using less than 5MB of VRAM with transform-invariant local coordinate support.
 - **Zero GC Allocations** — Non-allocating physics queries (`Physics.RaycastNonAlloc`) paired with in-place sorting eliminate garbage collection spikes during continuous painting.
 - **Comprehensive Save / Load System** — Export painted meshes directly to PNG or JPG files on disk, or serialize to Base64 strings in `PlayerPrefs` for WebGL and sandboxed platforms.
 - **Dedicated Eraser Tool** — Non-destructive eraser mode that restores the canvas base color while respecting active brush size, shape, and edge hardness.
@@ -526,9 +527,11 @@ Assets/DynamicMeshPainter/
 ├── Documentation.pdf                      # PDF documentation guide
 ├── Scripts/                               # Core C# runtime scripts
 │   ├── RuntimeMeshPainter.cs              # Main GPU painter component & events
+│   ├── NetworkMeshPainter.cs              # Netcode for GameObjects multiplayer sync
 │   ├── StandalonePaintController.cs       # Mouse/touch controller & shortcuts
+│   ├── SkinnedMeshRaycaster.cs            # Compute Shader raycaster for animated bones
 │   ├── PaintBrushSettings.cs              # ScriptableObject for palette/size presets
-│   ├── PaintCanvasHistory.cs              # GPU ring-buffer undo/redo manager
+│   ├── PaintCanvasHistory.cs              # Mathematical command undo/redo manager
 │   ├── PaintCanvasSaver.cs                # PNG/JPG/PlayerPrefs save & load system
 │   └── PaintColorPicker.cs                # Surface color sampling utility
 ├── Editor/                                # Custom editor inspectors & tooling

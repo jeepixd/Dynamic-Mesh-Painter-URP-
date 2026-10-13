@@ -295,6 +295,7 @@ MonoBehaviour:
   maxRayDistance: Infinity
   skinnedMeshRaycastShader: {fileID: 7200000, guid: eaa233450172231428538a8422225981, type: 3}
   showHoverCursor: 1
+  activeBrushTexture: {fileID: 0}
   samplesPerPixel: 4
 --- !u!4 &1452219833
 Transform:
@@ -850,6 +851,18 @@ PrefabInstance:
       propertyPath: brushShader
       value: 
       objectReference: {fileID: 4800000, guid: b243f7a0787ea784db27fc6c9f868975, type: 3}
+    - target: {fileID: 5812425151316775674, guid: b658b0313e3dbc945ba24450eac307a4, type: 3}
+      propertyPath: brushTexture
+      value: 
+      objectReference: {fileID: 0}
+    - target: {fileID: 5812425151316775674, guid: b658b0313e3dbc945ba24450eac307a4, type: 3}
+      propertyPath: brush3DShader
+      value: 
+      objectReference: {fileID: 4800000, guid: 4de233ab47ab3e34fb6345b58928d59a, type: 3}
+    - target: {fileID: 5812425151316775674, guid: b658b0313e3dbc945ba24450eac307a4, type: 3}
+      propertyPath: floodFillShader
+      value: 
+      objectReference: {fileID: 4800000, guid: ee55400589e9b754a8e5e058fcbab663, type: 3}
     - target: {fileID: 5812425151316775674, guid: b658b0313e3dbc945ba24450eac307a4, type: 3}
       propertyPath: canvasBaseColor.b
       value: 0.21960786

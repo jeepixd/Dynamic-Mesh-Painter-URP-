@@ -161,8 +161,7 @@ namespace Jeevsan.DynamicMeshPainter
         /// <summary>Fired each time a brush stamp is applied at a UV coordinate.</summary>
         public event Action<RuntimeMeshPainter, Vector2> OnPaintStamp;
 
-        /// <summary>Fired each time a brush or decal stamp is applied in 3D world space.</summary>
-        public event Action<RuntimeMeshPainter, Vector3> OnPaintStamp3D;
+        public event Action<RuntimeMeshPainter, Vector3, Vector3> OnPaintStamp3D;
 
         /// <summary>Fired when the canvas is cleared.</summary>
         public event Action<RuntimeMeshPainter> OnCanvasCleared;
@@ -625,6 +624,9 @@ namespace Jeevsan.DynamicMeshPainter
                     type = PaintCommandType.Stamp3D,
                     worldPos = worldPoint,
                     worldNormal = worldNormal,
+                    hasLocalTransform = true,
+                    localPos = transform.InverseTransformPoint(worldPoint),
+                    localNormal = transform.InverseTransformDirection(worldNormal),
                     color = color,
                     size = radius,
                     hardness = hardness,
@@ -635,7 +637,7 @@ namespace Jeevsan.DynamicMeshPainter
             }
 
             OnPaintStamp?.Invoke(this, Vector2.zero);
-            OnPaintStamp3D?.Invoke(this, worldPoint);
+            OnPaintStamp3D?.Invoke(this, worldPoint, worldNormal);
         }
 
         /// <summary>
@@ -720,7 +722,7 @@ namespace Jeevsan.DynamicMeshPainter
             Graphics.ExecuteCommandBuffer(_cmdBuffer3D);
 
             OnPaintStamp?.Invoke(this, Vector2.zero);
-            OnPaintStamp3D?.Invoke(this, worldPoint);
+            OnPaintStamp3D?.Invoke(this, worldPoint, worldNormal);
         }
 
         /// <summary>
@@ -846,7 +848,11 @@ namespace Jeevsan.DynamicMeshPainter
                 if (cmd.type == PaintCommandType.Stamp2D)
                     PaintAtUV(cmd.uv, cmd.color, cmd.size, cmd.hardness, cmd.brushMode);
                 else if (cmd.type == PaintCommandType.Stamp3D)
-                    PaintAt3D(cmd.worldPos, cmd.worldNormal, cmd.color, cmd.size, cmd.hardness, cmd.brushMode);
+                {
+                    Vector3 replayPos = cmd.hasLocalTransform ? transform.TransformPoint(cmd.localPos) : cmd.worldPos;
+                    Vector3 replayNormal = cmd.hasLocalTransform ? transform.TransformDirection(cmd.localNormal) : cmd.worldNormal;
+                    PaintAt3D(replayPos, replayNormal, cmd.color, cmd.size, cmd.hardness, cmd.brushMode);
+                }
                 else if (cmd.type == PaintCommandType.Fill)
                     FloodFillAtUV(cmd.uv, cmd.color);
             }
@@ -865,6 +871,15 @@ namespace Jeevsan.DynamicMeshPainter
             ClearCanvas(canvasBaseColor);
             _history?.Clear();
             OnCanvasCleared?.Invoke(this);
+        }
+
+        /// <summary>
+        /// Resets the undo/redo history and establishes the current canvas content as the new base layer.
+        /// Useful when loading a saved painting or receiving a multiplayer late-join snapshot.
+        /// </summary>
+        public void ResetHistoryToBase()
+        {
+            _history?.Clear();
         }
 
         /// <summary>Clears the canvas to a specific color (does not reset history).</summary>

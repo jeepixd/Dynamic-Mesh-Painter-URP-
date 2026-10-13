@@ -55,6 +55,10 @@ namespace Jeevsan.DynamicMeshPainter
         [Tooltip("Draw a visual circular brush cursor while hovering in painting mode.")]
         [SerializeField] private bool showHoverCursor = true;
 
+        [Header("Brush Shape")]
+        [Tooltip("Active brush shape texture. If left empty, adopts the target painter's inspector texture or uses procedural circle.")]
+        [SerializeField] private Texture2D activeBrushTexture;
+
         [Header("Stroke Interpolation")]
         [Tooltip("Number of samples per pixel of movement. Higher = smoother strokes, more CPU cost.")]
         [SerializeField, Range(1, 20)] private int samplesPerPixel = 4;
@@ -62,6 +66,9 @@ namespace Jeevsan.DynamicMeshPainter
         // ============================== Runtime State ========================
         private int _colorIndex = 0;
         private int _sizeIndex = 0;
+        private int _textureIndex = -1; // -1 = procedural circle, 0..N-1 = brush textures
+        private bool _explicitCircleSelected = false;
+        private Vector2 _lastHoverPos = new Vector2(-999f, -999f);
 
         // Track the previous frame's input position for stroke interpolation.
         private Vector2 _prevPointerPos;
@@ -116,6 +123,15 @@ namespace Jeevsan.DynamicMeshPainter
 
         public float ActiveHardness { get; set; }
         public float ActiveOpacity { get; set; }
+        public Texture2D ActiveBrushTexture
+        {
+            get => activeBrushTexture;
+            set
+            {
+                activeBrushTexture = value;
+                _explicitCircleSelected = (value == null);
+            }
+        }
 
         /// <summary>The most recently painted object. Useful for hooking up a global Undo UI button.</summary>
         public RuntimeMeshPainter LastPaintedCanvas => _lastPaintedPainter;
@@ -171,7 +187,12 @@ namespace Jeevsan.DynamicMeshPainter
 
         private void UpdateHover()
         {
+            if (_wasPainting) return;
+
             Vector2 mousePos = Input.mousePosition;
+            if (Vector2.Distance(mousePos, _lastHoverPos) < 1.5f) return;
+
+            _lastHoverPos = mousePos;
             _hoverHit = RaycastPaintSurface(mousePos);
         }
 
@@ -230,7 +251,15 @@ namespace Jeevsan.DynamicMeshPainter
 
                         if (projectionMode == PaintProjectionMode.Project3D)
                         {
-                            _activePainter.PaintAt3D(hit.worldPoint, hit.worldNormal, ActiveColor, activeBrushRadius3D, ActiveHardness, _currentMode);
+                            if (_activePainter.BrushTexture != null && _currentMode != BrushMode.Erase)
+                            {
+                                Vector3 up = paintCamera != null ? paintCamera.transform.up : Vector3.up;
+                                _activePainter.StampSticker3D(_activePainter.BrushTexture, hit.worldPoint, hit.worldNormal, up, activeBrushRadius3D, ActiveColor, ActiveOpacity);
+                            }
+                            else
+                            {
+                                _activePainter.PaintAt3D(hit.worldPoint, hit.worldNormal, ActiveColor, activeBrushRadius3D, ActiveHardness, _currentMode);
+                            }
                         }
                         else
                         {
@@ -245,7 +274,7 @@ namespace Jeevsan.DynamicMeshPainter
                 {
                     // Continue stroke — interpolate between last and current position
                     float dist = Vector2.Distance(_prevPointerPos, pointerPos);
-                    int steps = Mathf.Max(1, Mathf.CeilToInt(dist / samplesPerPixel));
+                    int steps = Mathf.Clamp(Mathf.CeilToInt(dist / samplesPerPixel), 1, 10);
                     
                     for (int i = 1; i <= steps; i++)
                     {
@@ -255,7 +284,15 @@ namespace Jeevsan.DynamicMeshPainter
                         {
                             if (projectionMode == PaintProjectionMode.Project3D)
                             {
-                                _activePainter.PaintAt3D(sampleHit.worldPoint, sampleHit.worldNormal, ActiveColor, activeBrushRadius3D, ActiveHardness, _currentMode);
+                                if (_activePainter.BrushTexture != null && _currentMode != BrushMode.Erase)
+                                {
+                                    Vector3 up = paintCamera != null ? paintCamera.transform.up : Vector3.up;
+                                    _activePainter.StampSticker3D(_activePainter.BrushTexture, sampleHit.worldPoint, sampleHit.worldNormal, up, activeBrushRadius3D, ActiveColor, ActiveOpacity);
+                                }
+                                else
+                                {
+                                    _activePainter.PaintAt3D(sampleHit.worldPoint, sampleHit.worldNormal, ActiveColor, activeBrushRadius3D, ActiveHardness, _currentMode);
+                                }
                             }
                             else
                             {
@@ -329,6 +366,12 @@ namespace Jeevsan.DynamicMeshPainter
             if (Input.GetKeyDown(KeyCode.I))
             {
                 _eyedropperActive = !_eyedropperActive;
+            }
+
+            // Cycle brush shape: B
+            if (Input.GetKeyDown(KeyCode.B))
+            {
+                CycleBrushTexture(1);
             }
         }
 
@@ -456,6 +499,20 @@ namespace Jeevsan.DynamicMeshPainter
             painter.BrushSize = ActiveSize;
             painter.BrushHardness = ActiveHardness;
             painter.BrushOpacity = ActiveOpacity;
+
+            if (activeBrushTexture != null)
+            {
+                painter.BrushTexture = activeBrushTexture;
+            }
+            else if (!_explicitCircleSelected && painter.BrushTexture != null)
+            {
+                // Preserve & adopt the texture assigned on the painter in the Inspector!
+                activeBrushTexture = painter.BrushTexture;
+            }
+            else
+            {
+                painter.BrushTexture = null;
+            }
         }
 
         // ============================== Decal Stamping Routing ================
@@ -521,6 +578,21 @@ namespace Jeevsan.DynamicMeshPainter
 
             _sizeIndex = (_sizeIndex + direction + brushSettings.SizePresetCount) % brushSettings.SizePresetCount;
             ActiveSize = brushSettings.GetSizeByIndex(_sizeIndex);
+        }
+
+        /// <summary>Cycles the active brush texture shape (or procedural circle) through the presets.</summary>
+        public void CycleBrushTexture(int direction)
+        {
+            if (brushSettings == null || brushSettings.BrushTextureCount == 0)
+            {
+                ActiveBrushTexture = null;
+                _textureIndex = -1;
+                return;
+            }
+
+            int count = brushSettings.BrushTextureCount + 1; // +1 for procedural circle (null)
+            _textureIndex = (_textureIndex + 1 + direction + count) % count - 1;
+            ActiveBrushTexture = (_textureIndex >= 0) ? brushSettings.GetBrushTextureByIndex(_textureIndex) : null;
         }
 
         /// <summary>Directly sets the brush color (bypasses palette).</summary>

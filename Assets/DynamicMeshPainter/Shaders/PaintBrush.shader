@@ -122,7 +122,13 @@ Shader "Jeevsan/PaintBrush"
                     brushUV = saturate(brushUV);
                     half4 texSample = SAMPLE_TEXTURE2D(_BrushTex, sampler_BrushTex, brushUV);
                     
-                    half brushMask = outside ? 0.0 : texSample.a;
+                    half mask = texSample.a;
+                    // Robust fallback for grayscale/RGB brush textures without an alpha channel
+                    if (mask <= 0.001 && max(texSample.r, max(texSample.g, texSample.b)) > 0.01)
+                    {
+                        mask = max(texSample.r, max(texSample.g, texSample.b));
+                    }
+                    half brushMask = outside ? 0.0 : mask;
                     alpha *= brushMask;
                     
                     if (_IsDecal > 0.5)

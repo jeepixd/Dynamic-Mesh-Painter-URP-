@@ -3,6 +3,7 @@
 // PlayMode integration tests for Requirement R1: NGO Multiplayer Synchronization.
 // Verifies Host-Client network setup, stroke RPC replication, and canvas pixel fidelity.
 
+#if DMP_NETCODE_SUPPORT
 using System.Collections;
 using NUnit.Framework;
 using UnityEngine;
@@ -633,3 +634,4 @@ namespace Jeevsan.DynamicMeshPainter.Tests
         }
     }
 }
+#endif

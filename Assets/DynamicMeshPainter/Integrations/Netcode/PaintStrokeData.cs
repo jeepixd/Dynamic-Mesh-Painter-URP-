@@ -2,6 +2,7 @@
 // PaintStrokeData.cs
 // Compact 21-byte serializable payload for synchronizing a single paint stamp over Unity Netcode.
 
+#if DMP_NETCODE_SUPPORT
 using System;
 using Unity.Netcode;
 using UnityEngine;
@@ -129,3 +130,4 @@ namespace Jeevsan.DynamicMeshPainter.Networking
         }
     }
 }
+#endif

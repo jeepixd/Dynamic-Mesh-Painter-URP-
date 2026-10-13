@@ -8,6 +8,7 @@
 // 4. Multi-instance NetworkManager isolation.
 // 5. Offline fallback resilience.
 
+#if DMP_NETCODE_SUPPORT
 using System.Collections;
 using NUnit.Framework;
 using UnityEngine;
@@ -648,3 +649,4 @@ namespace Jeevsan.DynamicMeshPainter.Tests
         }
     }
 }
+#endif

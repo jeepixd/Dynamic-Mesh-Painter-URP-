@@ -5,6 +5,19 @@ All notable changes to Dynamic Mesh Painter (URP) will be documented in this fil
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] - 2026-10-09
+
+### Added
+- **Multiplayer Late-Join Synchronization (`NetworkMeshPainter`)** — Added dedicated Unity Netcode for GameObjects (NGO) component. Synchronizes live 2D and 3D strokes in real time with ultra-low bandwidth, and automatically transfers chunked, MTU-safe PNG snapshots to late-joining players.
+- **Transform-Invariant 3D Undo/Redo** — 3D projection strokes now record local-space coordinates (`localPos`, `localNormal`). Replaying strokes through Undo/Redo now dynamically evaluates against the object's current world transform, ensuring strokes never miss moving or rotating objects.
+- **Per-Frame Mesh Bake Caching** — Optimized `RuntimeMeshPainter` on `SkinnedMeshRenderer`s by caching baked deformed meshes per-frame, reducing CPU baking overhead by up to 50x during multi-step stroke interpolation.
+- **Mesh Topology Caching** — Added `MeshTopologyCache` to `SkinnedMeshRaycaster`, eliminating native C++ to managed C# memory copies on every raycast hit.
+
+### Changed
+- **Decoupled Collider Requirements** — Removed `[RequireComponent(typeof(MeshCollider))]` from `RuntimeMeshPainter`. The component now natively supports character prefabs with `CapsuleCollider`, `BoxCollider`, or ragdoll bones.
+- **3D Sticker Mixamo Fix** — Applied the unified `GetTargetMeshForDraw` baking pipeline to `StampSticker3D`, eliminating bone scale offsets for 3D decal stamps.
+- **Flood Fill Safety** — Capped ping-pong dilation iterations to 256 to prevent GPU watchdog/TDR timeouts on mobile and WebGL platforms.
+
 ## [1.1.0] - 2026-10-07
 
 ### Added

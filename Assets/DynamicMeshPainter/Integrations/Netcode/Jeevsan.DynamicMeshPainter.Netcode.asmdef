@@ -1,0 +1,25 @@
+{
+    "name": "Jeevsan.DynamicMeshPainter.Netcode",
+    "rootNamespace": "Jeevsan.DynamicMeshPainter.Networking",
+    "references": [
+        "Jeevsan.DynamicMeshPainter",
+        "Unity.Netcode.Runtime"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [
+        "DMP_NETCODE_SUPPORT"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.unity.netcode.gameobjects",
+            "expression": "1.0.0",
+            "define": "DMP_NETCODE_SUPPORT"
+        }
+    ],
+    "noEngineReferences": false
+}

@@ -5,4 +5,5 @@
   <Project Path="Assembly-CSharp-Editor.csproj" />
   <Project Path="Jeevsan.DynamicMeshPainter.Tests.csproj" />
   <Project Path="Jeevsan.DynamicMeshPainter.Editor.csproj" />
+  <Project Path="Jeevsan.DynamicMeshPainter.Netcode.csproj" />
 </Solution>

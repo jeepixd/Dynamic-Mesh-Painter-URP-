@@ -31,3 +31,9 @@ MonoBehaviour:
   - 0.2
   DefaultHardness: 0.8
   DefaultOpacity: 1
+  BrushTextures:
+  - {fileID: 2800000, guid: d9457a24509343ff88d452960538a763, type: 3}
+  - {fileID: 2800000, guid: b3eac5bdcd1f42da98aa6fcd2911a89e, type: 3}
+  - {fileID: 2800000, guid: 92ba748fa2c64b2b8188948f3bbe402a, type: 3}
+  - {fileID: 2800000, guid: d62d972178574405a02fc29555f43ede, type: 3}
+  - {fileID: 2800000, guid: ae09acdbecc24047955faf4aa5a5e720, type: 3}
