@@ -24,7 +24,7 @@ namespace Jeevsan.DynamicMeshPainter.UI
         {
             if (paintController == null)
             {
-                paintController = Object.FindObjectOfType<StandalonePaintController>();
+                paintController = Object.FindFirstObjectByType<StandalonePaintController>();
             }
 
             if (btnPaint != null) btnPaint.onClick.AddListener(OnPaintClicked);
